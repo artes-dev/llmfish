@@ -28,19 +28,19 @@ fn setting(key: &str, maximum: usize) -> usize {
 }
 
 fn screen_tail(screen: &vt100::Screen, lines: usize) -> String {
-    let end = usize::from(screen.cursor_position().0) + 1;
     if lines == 0 || screen.alternate_screen() {
         return String::new();
     }
-    let mut rows: Vec<_> = screen
+    // Fish signals the prompt on a separate pipe. By the time we read that
+    // event, the PTY may already contain the prompt. Reserve its row in both
+    // cases so it cannot displace the last line of command output.
+    let end = usize::from(screen.cursor_position().0);
+    screen
         .rows(0, screen.size().1.get())
         .take(end)
-        .skip(end.saturating_sub(lines + 1))
-        .collect();
-    if rows.last().is_some_and(|s| s.trim().is_empty()) {
-        rows.pop();
-    }
-    rows[rows.len().saturating_sub(lines)..].join("\n")
+        .skip(end.saturating_sub(lines))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 // Only draw over empty cells. A right prompt, pager, wrapped line or cursor
@@ -306,6 +306,15 @@ mod tests {
         assert_eq!(screen_tail(term.screen(), 0), "");
         term.process(b"\x1b[?1049hhidden");
         assert_eq!(screen_tail(term.screen(), 6), "");
+    }
+
+    #[test]
+    fn prompt_timing_does_not_change_last_output_row() {
+        let mut term = vt100::Parser::default();
+        term.process(b"$ echo bagel.txt\r\nbagel.txt\r\n");
+        assert_eq!(screen_tail(term.screen(), 1), "bagel.txt");
+        term.process(b"\x1b[32mTEST> \x1b[0m");
+        assert_eq!(screen_tail(term.screen(), 1), "bagel.txt");
     }
 
     #[test]
