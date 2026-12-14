@@ -1,0 +1,8 @@
+/target/
+/.cache/
+*.gguf
+__pycache__/
+.env
+.env.*
+/core
+/core.[0-9]*

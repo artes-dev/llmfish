@@ -1,0 +1,16 @@
+[package]
+name = "llmfish"
+version = "0.1.0"
+edition = "2024"
+description = "Inline Fish shell suggestions from a local shell-completion model"
+repository = "https://github.com/artes-dev/llmfish"
+readme = "README.md"
+publish = false
+
+[dependencies]
+anyhow = "1"
+libc = "0.2"
+llama-cpp-2 = { version = "=0.1.161", default-features = false }
+vt100 = "0.18"
+tempfile = "3.27.0"
+signal-hook = "0.4.6"

@@ -1,0 +1,41 @@
+name: Check llmfish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev cmake python3-pexpect shellcheck
+          mkdir "$RUNNER_TEMP/fish-bin"
+          cd "$RUNNER_TEMP/fish-bin"
+          curl -fsSL --retry 3 https://github.com/fish-shell/fish-shell/releases/download/4.9.3/fish-4.9.3-linux-x86_64.tar.xz -o fish.tar.xz
+          echo '8f643d10ad1abb0ef7072764c01ceb5cf61b2d373fda400cf60f0bad69b7e095  fish.tar.xz' | sha256sum -c -
+          tar -xf fish.tar.xz fish
+          ln -s fish fish_indent
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Check source and build the plugin
+        run: |
+          cargo fmt --check
+          shellcheck setup.sh tests/install.sh
+          fish_indent --check integration.fish functions/llmfish.fish
+          ./setup.sh
+          cargo clippy --locked --release --all-targets -- -D warnings
+      - name: Test the release build
+        run: |
+          cargo test --locked --release
+          ./tests/install.sh
+          /usr/bin/python3 tests/interactive.py
