@@ -1,0 +1,6 @@
+# Offline ranker training. The comparison script needs just PyYAML.
+# Both generator.py and context_train.py also need a CPU build of PyTorch.
+PyYAML==6.0.4
+scikit-learn==1.9.1
+numpy==2.5.5
+scipy==1.18.1

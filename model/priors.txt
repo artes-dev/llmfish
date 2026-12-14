@@ -1,0 +1,192 @@
+# Relative weights for everyday commands underrepresented in manuals.
+2000 git status
+600 git diff
+500 git add
+450 git commit
+400 git push
+350 git pull
+300 git log
+250 git checkout
+175 git branch
+150 git switch
+130 git fetch
+100 git stash
+100 git clone
+80 git rebase
+70 git merge
+50 git init
+50 git remote
+50 git log --oneline
+45 git restore
+40 git add .
+35 git commit -m
+30 git diff --stat
+30 git diff --staged
+30 git diff --cached
+30 git status --short
+30 git remote -v
+25 git fetch --all
+25 git stash pop
+25 git pull --rebase
+25 git checkout -b
+25 git switch -c
+20 git push -u origin
+20 git branch -a
+15 git stash list
+10 git push origin main
+400 cargo build
+300 cargo test
+240 cargo run
+120 cargo check
+100 cargo clippy
+100 cargo fmt
+70 cargo build --release
+50 cargo run --release
+50 cargo test --release
+20 cargo fmt --check
+20 cargo test --locked
+200 npm install
+175 npm run
+140 npm run dev
+100 npm test
+100 npm start
+80 npm run build
+75 npm ci
+50 npm run test
+50 npm run lint
+90 pnpm install
+80 pnpm dev
+80 pnpm run
+75 pnpm build
+70 pnpm add
+70 pnpm test
+70 pnpm run dev
+70 yarn install
+60 yarn dev
+60 yarn build
+60 yarn add
+200 python3
+150 python
+120 pip install
+100 pip3 install
+100 python3 -m
+80 python3 -m venv
+70 python -m
+70 pip install -r requirements.txt
+70 python3 -m pip install
+60 python -m venv
+60 python -m pytest
+60 python3 -m pytest
+80 uv run
+60 uv sync
+50 uv pip install
+40 uv venv
+30 uv add
+90 pytest
+50 pytest -q
+80 go run
+80 go test
+70 go build
+60 go test ./...
+50 go mod tidy
+80 make
+50 make clean
+40 make install
+40 cmake --build
+50 ./gradlew build
+50 ./gradlew test
+100 gh pr
+80 gh pr list
+70 gh pr create
+60 gh pr view
+60 gh pr checkout
+50 gh issue list
+45 gh repo clone
+250 docker ps
+200 docker compose
+150 docker run
+130 docker build
+120 docker images
+100 docker compose up
+90 docker compose up -d
+80 docker compose down
+80 docker compose logs
+65 docker compose ps
+60 docker compose logs -f
+60 docker logs
+60 docker exec -it
+60 docker build -t
+50 docker pull
+50 docker ps -a
+100 kubectl get
+80 kubectl get pods
+70 kubectl logs
+60 kubectl describe
+60 kubectl apply -f
+100 systemctl status
+60 systemctl restart
+100 sudo systemctl status
+120 sudo apt update
+100 sudo apt install
+80 apt install
+80 journalctl -u
+90 mkdir -p
+50 chmod +x
+100 ls -la
+60 ls -l
+40 ls -a
+70 tail -f
+50 df -h
+50 du -sh
+50 ps aux
+50 tar -xzf
+60 grep -r
+40 find .
+500 clear
+400 cat
+350 echo
+300 sudo
+200 curl
+200 ssh
+180 cd
+180 ls
+150 less
+150 pwd
+120 vim
+100 code
+100 code .
+90 history
+80 exit
+80 touch
+80 source
+70 nvim
+70 nano
+60 export
+60 man
+60 which
+60 tree
+60 wget
+80 tmux
+50 tmux attach
+70 deactivate
+60 tar xzf
+50 tar xf
+50 source .venv/bin/activate
+40 python3 -m venv .venv
+40 git checkout main
+30 git switch main
+25 git merge main
+20 git checkout develop
+40 git push origin
+40 git branch --show-current
+35 git log --oneline --graph
+40 sudo docker ps
+25 sudo docker logs
+30 sudo apt-get update
+30 sudo apt-get install
+65 python3 --version
+60 python --version
+50 node --version
+45 cargo --version
+40 rustc --version
+40 git --version

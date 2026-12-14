@@ -1,0 +1,116 @@
+*	cargo --version	18
+*	cargo build	108
+*	cargo build --release	36
+*	cargo check	18
+*	cargo run	144
+*	cargo test	72
+*	df -h	18
+*	docker compose build	18
+*	docker compose ps	18
+*	docker ps	18
+*	git branch	167
+*	git branch --show-current	18
+*	git branch -a	54
+*	git diff	90
+*	git log	20
+*	git log --oneline	94
+*	git log --oneline -5	54
+*	git remote -v	94
+*	git stash	109
+*	git status	255
+*	git status -s	36
+*	kubectl get pods	18
+*	ls -a	18
+*	ls -l	18
+*	ls -la	90
+*	npm run build	90
+*	npm start	36
+*	npm test	36
+*	pip --version	18
+*	pnpm build	18
+*	python --version	12
+*	python3 --version	6
+*	uname -a	18
+*	which python3	18
+*	yarn start	18
+cargo build	cargo run	34
+cargo build	cargo test	31
+cargo build	git status	16
+cargo check	cargo build --release	16
+cargo run	git status	16
+cargo test	cargo run	17
+cat	git log --oneline	4
+cat	git remote -v	5
+cat	git stash	8
+cat	git status	5
+cat	npm test	3
+cd	cargo build	46
+cd	cargo build --release	15
+cd	cargo run	52
+cd	git branch	17
+cd	git log --oneline	18
+cd	ls -l	16
+cd	npm start	17
+clear	df -h	3
+docker compose	docker compose ps	14
+docker run	docker ps	12
+du	ls -la	17
+echo	git status	16
+git add	git status	17
+git branch	cargo build	3
+git branch	git status	4
+git commit	git log --oneline -5	17
+git fetch	git status	17
+git log	cargo build	4
+git log	git remote -v	6
+git log	git status	20
+git merge	git log --oneline	15
+git mv	git status	14
+git pull	git log --oneline -5	15
+git push	git status	16
+git remote	git remote -v	16
+git reset	git status	18
+git rm	git status -s	17
+git status	cargo build	3
+git status	cargo check	6
+git status	cargo test	3
+git status	git branch -a	6
+git status	git diff	34
+git status	git log --oneline	4
+git status	git remote -v	17
+git status	git stash	38
+git status	git status	5
+git status	ls -la	15
+git status	npm run build	17
+kubectl	kubectl get pods	14
+ls	cargo build	43
+ls	cargo run	38
+ls	cargo test	35
+ls	df -h	5
+ls	docker compose build	8
+ls	docker ps	5
+ls	git branch	17
+ls	git branch --show-current	17
+ls	git branch -a	19
+ls	git diff	17
+ls	git log --oneline	22
+ls	git log --oneline -5	20
+ls	git remote -v	10
+ls	git stash	8
+ls	git status	45
+ls	kubectl get pods	3
+ls	ls -a	16
+ls	ls -la	38
+ls	npm run build	36
+ls	npm start	16
+ls	npm test	17
+npm install	git status -s	16
+npm install	npm run build	18
+npm install	npm test	15
+pnpm	pnpm build	17
+pwd	docker compose build	5
+pwd	git log --oneline	17
+pwd	git stash	3
+pwd	git status	3
+pwd	uname -a	17
+yarn	yarn start	15

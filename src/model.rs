@@ -34,6 +34,8 @@ impl Model {
             vocab: self.weights.vocab(),
             batch: LlamaBatch::new(1024, 1),
             cached: vec![],
+            initial: vec![],
+            pieces: vec![],
         })
     }
 }
@@ -43,6 +45,8 @@ pub struct Session<'a> {
     vocab: LlamaVocab<'a>,
     batch: LlamaBatch<'a>,
     cached: Vec<LlamaToken>,
+    initial: Vec<u8>,
+    pieces: Vec<Vec<u8>>,
 }
 
 impl Session<'_> {
@@ -89,6 +93,126 @@ impl Session<'_> {
         }
         self.cached.truncate(keep);
         self.append(&input[keep..])
+    }
+
+    /// Marginalize the whole v5 token posterior onto the student's alphabet.
+    /// Class zero is stop, including non-printable or non-ASCII leading bytes.
+    pub fn distribution(&mut self, prompt: &str) -> Result<Vec<f32>> {
+        self.prefill(prompt)?;
+        if self.initial.is_empty() {
+            self.initial = (0..self.vocab.n_tokens())
+                .map(|i| {
+                    let t = LlamaToken(i);
+                    if self.vocab.is_control(t) || self.vocab.is_eog(t) {
+                        return 0;
+                    }
+                    match self.vocab.token_to_piece(t, false, None).first() {
+                        Some(&c @ b' '..=b'~') => c - 31,
+                        _ => 0,
+                    }
+                })
+                .collect();
+        }
+        let logits = self.ctx.get_logits();
+        ensure!(self.initial.len() == logits.len(), "vocabulary mismatch");
+        let best = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let mut weights = vec![0.0f32; 96];
+        for (&class, &value) in self.initial.iter().zip(logits) {
+            weights[class as usize] += (value - best).exp();
+        }
+        let mass: f32 = weights.iter().sum();
+        ensure!(mass.is_finite() && mass > 0., "invalid v5 posterior");
+        for w in &mut weights {
+            *w /= mass;
+        }
+        Ok(weights)
+    }
+
+    /// Training only. Teacher force a complete public example in one causal
+    /// pass. Each logit row predicts the token AFTER its position. Inside a
+    /// piece, condition on the bytes already typed, never the next byte.
+    pub fn trace(&mut self, base: &str, line: &str) -> Result<Vec<Vec<u16>>> {
+        ensure!(
+            line.is_ascii() && !line.is_empty(),
+            "expected ASCII command"
+        );
+        if self.pieces.is_empty() {
+            self.pieces = (0..self.vocab.n_tokens())
+                .map(|i| {
+                    let t = LlamaToken(i);
+                    if self.vocab.is_control(t) || self.vocab.is_eog(t) {
+                        Vec::new()
+                    } else {
+                        self.vocab.token_to_piece(t, false, None)
+                    }
+                })
+                .collect();
+        }
+        let tokens = self.vocab.tokenize(line.as_bytes(), false, false);
+        let mut input = self.vocab.tokenize(base.as_bytes(), false, true);
+        ensure!(
+            !input.is_empty() && input.len() + tokens.len() < 1024,
+            "bad prompt length"
+        );
+        let start = input.len() - 1;
+        let keep = input
+            .iter()
+            .zip(&self.cached)
+            .take_while(|(a, b)| a == b)
+            .count()
+            .min(start);
+        if keep < self.cached.len()
+            && !self
+                .ctx
+                .clear_kv_cache_seq(Some(0), Some(keep as u32), None)?
+        {
+            anyhow::bail!("cannot reuse cached prompt");
+        }
+        input.extend_from_slice(&tokens);
+        self.batch.clear();
+        for (i, &t) in input.iter().enumerate().skip(keep) {
+            self.batch.add(t, i as i32, &[0], i >= start)?;
+        }
+        self.ctx.decode(&mut self.batch)?;
+        self.cached = input;
+        let mut result = Vec::with_capacity(line.len() + 1);
+        let mut offset = 0;
+        for i in 0..=tokens.len() {
+            let piece = tokens
+                .get(i)
+                .map(|t| self.pieces[t.0 as usize].as_slice())
+                .unwrap_or_default();
+            ensure!(
+                line.as_bytes()[offset..].starts_with(piece),
+                "tokenization did not roundtrip"
+            );
+            let logits = self.ctx.get_logits_ith((start - keep + i) as i32);
+            ensure!(logits.len() == self.pieces.len(), "vocabulary mismatch");
+            let best = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+            let mut rows = vec![[0f32; 96]; piece.len().max(1)];
+            for (&logit, candidate) in logits.iter().zip(&self.pieces) {
+                let weight = (logit - best).exp();
+                for (pos, row) in rows.iter_mut().enumerate() {
+                    let next = candidate.get(pos).copied();
+                    match next {
+                        Some(c @ b' '..=b'~') => row[(c - 31) as usize] += weight,
+                        _ if pos == 0 => row[0] += weight,
+                        _ => break,
+                    }
+                    if next != piece.get(pos).copied() {
+                        break;
+                    }
+                }
+            }
+            for row in rows {
+                let total: f32 = row.iter().sum();
+                ensure!(total.is_finite() && total > 0.0, "empty teacher posterior");
+                result.push(row.map(|v| (v / total * 65535.).round() as u16).to_vec());
+            }
+            offset += piece.len();
+        }
+        ensure!(result.len() == line.len() + 1, "misaligned labels");
+        Ok(result)
     }
 
     pub fn generate(&mut self, prompt: &str, stale: impl Fn() -> bool) -> Result<String> {

@@ -1,0 +1,33 @@
+Synthetic probes, one extra source per group. Workflows compare one and two predecessors.
+Group N | baseline shown useful exact wrong p95(us) | enriched shown useful exact wrong p95(us)
+history 200 |   20    9    0   11  19.29 |  164  141  140   23  13.48
+project 200 |  120   14    0  106 200.94 |  188  142  140   46 133.95
+git 200 |  122   19    0  103 229.27 |  186  142  140   44 131.85
+screen 200 |  131   21    0  110 295.50 |  189  143  140   46 179.81
+paths 200 |   76   22    0   54 249.50 |  173  143  140   30 158.79
+workflow 200 |  200   60   60  140   1.55 |  200  140  140   60   0.96
+targeted 1200 |  669  145   60  524 243.34 | 1100  851  840  249 140.27
+Original replays, 47471 / 94823 / 108577. Only existing fields available.
+Group N | baseline shown useful exact wrong p95(us) | enriched shown useful exact wrong p95(us)
+chained 78 |   68   61   52    7 168.18 |   68   61   52    7 167.32
+created_use 133 |  129  128  119    1 217.90 |  129  128  119    1 218.41
+error_fix 450 |  416  372  306   44 239.69 |  416  372  306   44 242.12
+nav_noise 60 |   45   40   27    5 154.92 |   45   40   27    5 154.10
+paths 389 |  297  253  144   44 206.99 |  297  253  144   44 210.44
+routine 309 |  196  149   59   47 235.88 |  196  149   59   47 240.51
+state_action 87 |   78   63   50   15 191.39 |   78   63   50   15 214.79
+t2c 84 |   65   52   30   13 205.99 |   65   52   30   13 215.72
+cheats 1800 |  819  578  150  241 163.90 |  819  578  150  241 164.45
+files 240 |  240  240  240    0  15.52 |  240  240  240    0  17.56
+screen 240 |  240  240  240    0 122.89 |  240  240  240    0 129.60
+repeat 240 |  240  240  240    0  14.37 |  240  240  240    0  14.53
+stop 720 |   16    0  704   16 105.31 |   16    0  704   16 105.00
+incomplete 4110 | 2833 2416 1657  417 178.07 | 2833 2416 1657  417 182.74
+History controls. Both sides see the same 20 recent commands. Enriched sees 44 older.
+Group N | baseline shown useful exact wrong p95(us) | enriched shown useful exact wrong p95(us)
+noise 1590 | 1302 1068  757  234 212.99 | 1302 1068  757  234 213.74
+repeat_at_32 240 |   36   11    0   25  13.97 |  138  127  127   11  12.85
+Unrelated 1,000-command histories, 731891 / 841555 / 219122. Enriched sees 980 older.
+Group N | baseline shown useful exact wrong p95(us) | enriched shown useful exact wrong p95(us)
+workflows 1583 | 1326 1053  754  273 219.63 | 1328 1053  756  275 223.66
+complete 720 |   33    0  687   33 133.15 |   33    0  687   33 138.29

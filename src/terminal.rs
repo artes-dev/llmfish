@@ -71,7 +71,8 @@ pub fn fifo(path: &Path) -> Result<File> {
 
 // Fork before any worker threads exist. The slave inherits the original
 // terminal's line settings. Only the parent subsequently switches to raw mode.
-pub fn spawn(dir: &Path, ws: &libc::winsize) -> Result<(i32, File)> {
+pub fn spawn(dir: &Path, ws: &libc::winsize, history_limit: usize) -> Result<(i32, File)> {
+    let limit = CString::new(history_limit.to_string())?;
     let fish = CString::new(env::var("LLMFISH_FISH").unwrap_or_else(|_| "fish".into()))?;
     let dir = CString::new(dir.as_os_str().as_bytes())?;
     let script = CString::new(include_str!("../integration.fish"))?;
@@ -85,6 +86,7 @@ pub fn spawn(dir: &Path, ws: &libc::winsize) -> Result<(i32, File)> {
         ))?;
         if pid == 0 {
             libc::setenv(c"LLMFISH_CHANNEL".as_ptr(), dir.as_ptr(), 1);
+            libc::setenv(c"LLMFISH_HISTORY_LIMIT".as_ptr(), limit.as_ptr(), 1);
             libc::setenv(c"LLMFISH_ACTIVE".as_ptr(), c"1".as_ptr(), 1);
             libc::execlp(
                 fish.as_ptr(),

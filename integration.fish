@@ -4,6 +4,9 @@ set -g __llmfish_dir "$LLMFISH_CHANNEL"
 set -e LLMFISH_CHANNEL
 set -gx LLMFISH_ACTIVE 1
 set -g fish_autosuggestion_enabled 0
+set -g __llmfish_limit $LLMFISH_HISTORY_LIMIT
+set -e LLMFISH_HISTORY_LIMIT
+set -g __llmfish_recent (math "min(20, $__llmfish_limit)")
 
 function __llmfish_prompt --on-event fish_prompt
     set -l result $status
@@ -11,17 +14,38 @@ function __llmfish_prompt --on-event fish_prompt
         printf 'X\0' >$__llmfish_dir/events
         return
     end
+    if set -q __llmfish_observed
+        if test "$LLMFISH_PERSONALIZE" = 1; and test $__llmfish_limit -gt 0; and test "$history[1]" = "$__llmfish_observed"
+            printf 'L%s\0' "$__llmfish_observed" >$__llmfish_dir/events
+        end
+        set -e __llmfish_observed
+    end
     set -g __llmfish_editing 1
     set -l recent
-    if test "$LLMFISH_HISTORY" != 0
-        for cmd in $history[1..20]
+    if test $__llmfish_limit -gt 0
+        for cmd in $history[1..$__llmfish_recent]
             if test (string length -- "$cmd") -le 160; and not string match -qr '[[:cntrl:]]' -- "$cmd"
                 set -a recent "$cmd"
             end
         end
     end
     begin
-        printf 'P%s\n%s\n' $result (string replace -ra '[[:cntrl:]]' '?' -- "$PWD" | string collect)
+        # Seed older commands once, then update the Rust index from the
+        # small recent window. Reseed after a history switch or clear.
+        if test $__llmfish_limit -gt 20
+            if not set -q __llmfish_indexed; or test "$__llmfish_indexed" != "$fish_history"; or not set -q history[21]
+                printf 'B\0'
+                if set -q history[21]
+                    printf 'H%s\0' $history[21..$__llmfish_limit]
+                end
+                set -g __llmfish_indexed "$fish_history"
+            end
+        end
+        set -l cwd "$PWD"
+        if string match -qr '[[:cntrl:]]' -- "$cwd"
+            set cwd .
+        end
+        printf 'P%s\n%s\n' $result "$cwd"
         printf '%s\n' $recent
         printf '\0'
     end >$__llmfish_dir/events
@@ -34,7 +58,13 @@ function __llmfish_stop --on-event fish_preexec
 end
 
 function __llmfish_done --on-event fish_postexec
+    set -l result $status
     set -e __llmfish_executing
+    if test "$LLMFISH_PERSONALIZE" = 1; and test $__llmfish_limit -gt 0; and not set -q fish_private_mode; and test "$result" -eq 0
+        if test (string length -- "$argv[1]") -le 120; and not string match -qr '^[[:space:]]|[[:cntrl:]]' -- "$argv[1]"
+            set -g __llmfish_observed "$argv[1]"
+        end
+    end
 end
 
 function __llmfish_line

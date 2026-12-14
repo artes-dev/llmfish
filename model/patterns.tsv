@@ -1,0 +1,22 @@
+bash {file}	12
+cat {file}	156
+cd {dir}	348
+chmod +x {file}	48
+cp {file} {dir}/	12
+git add {file}	132
+git add {file} {file}	12
+head -n 1 {file}	12
+head -n 5 {file}	12
+less {file}	72
+ls -la {dir}	12
+ls {dir}	84
+mv {file} {dir}/	24
+node {file}	48
+python {file}	96
+python3 {file}	24
+tail -n 1 {file}	12
+tail -n 5 {file}	48
+tar -xvzf {file}	12
+tar xf {file}	24
+tar xzf {file}	84
+wc -l {file}	24

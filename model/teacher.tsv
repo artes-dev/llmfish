@@ -1,0 +1,284 @@
+7z	sudo apt update	60
+apt	sudo apt update	42
+autoconf	sudo apt update	50
+cargo build	cargo build	3
+cargo build	cargo run	17
+cargo build	cargo test	43
+cargo build	git status	18
+cargo check	cargo build --release	62
+cargo run	git status	57
+cargo test	cargo run	49
+cat	git fetch	2
+cat	git init	8
+cat	git log --oneline	2
+cat	git log --oneline -5	2
+cat	git pull	3
+cat	git remote -v	3
+cat	git status	12
+cat	make clean	3
+cat	npm install	7
+cat	pip install	4
+cat	python3 -m venv .venv	5
+cat	yarn install	2
+cd	cargo build	11
+cd	cargo build --release	3
+cd	cargo run	8
+cd	clear	4
+cd	cmake -B build	6
+cd	cmake ..	4
+cd	git branch	4
+cd	git init	6
+cd	git log --oneline	1
+cd	ls -la	4
+cd	make	7
+cd	npm init -y	10
+cd	pip install -r requirements.txt	1
+cd	pnpm install	4
+cd	pwd	7
+cd	python3 -m venv .venv	11
+cd	touch	1
+cd	yarn install	5
+clang	sudo apt update	50
+clear	cargo build	6
+clear	deactivate	2
+clear	git fetch	2
+clear	git init	6
+clear	git log --oneline	3
+clear	git pull	2
+clear	git remote -v	2
+clear	git status	12
+clear	npm install	6
+clear	npm run build	3
+clear	pip install	5
+clear	source .venv/bin/activate	5
+cmake	cmake --build build	58
+cmake	cmake -B build	16
+cmake	make	18
+colordiff	sudo apt update	50
+cowsay	sudo apt update	60
+dig	sudo apt update	50
+docker compose	docker compose down	17
+docker compose	docker compose logs -f	18
+docker compose	docker compose ps	18
+docker compose	docker compose up	17
+docker compose	git status	3
+docker compose	pip install	3
+docker ps	docker exec -it	41
+docker run	docker ps	53
+dos2unix	sudo apt update	56
+du	ls -la	58
+echo	git add -A	4
+echo	git add .	2
+echo	git commit --amend --no-edit	1
+echo	git status	4
+echo	pip install -r requirements.txt	84
+exiftool	sudo apt update	50
+ffmpeg	sudo apt update	50
+file	git status	17
+ftp	sudo apt update	69
+git add	git commit --amend --no-edit	33
+git add	git commit --no-edit	4
+git add	git status	42
+git branch	cargo build	3
+git branch	cargo test	3
+git branch	git branch	27
+git branch	git checkout main	5
+git branch	git pull	10
+git branch	git push -u origin	5
+git branch	git push -u origin main	7
+git branch	git status	11
+git branch	pip install -r requirements.txt	3
+git checkout	git branch	11
+git checkout	git checkout develop	6
+git checkout	git merge	15
+git checkout	git pull	30
+git checkout	git status	11
+git commit	git checkout main	18
+git commit	git log --oneline -5	18
+git commit	git push	5
+git commit	git push -u origin	22
+git commit	git push -u origin main	15
+git commit	git status	5
+git diff	clear	24
+git diff	git status	13
+git diff	pip install	5
+git fetch	git status	59
+git init	git add .	58
+git init	git init	27
+git log	git add .	5
+git log	git branch	5
+git log	git log --oneline	4
+git log	git log --oneline -5	9
+git log	git push -u origin	5
+git log	git push -u origin main	10
+git log	git status	22
+git log	npm install	5
+git log	source .venv/bin/activate	4
+git merge	git branch	11
+git merge	git log --oneline	45
+git merge	git push	21
+git merge	git status	6
+git mv	git status	72
+git pull	git log --oneline -5	21
+git pull	git merge	4
+git pull	git pull	9
+git pull	git pull origin main	8
+git pull	git push	8
+git pull	git stash pop	18
+git push	git fetch	9
+git push	git push	24
+git push	git status	21
+git remote	git pull origin main	15
+git remote	git push -u origin	15
+git remote	git push -u origin main	31
+git remote	git remote -v	27
+git rm	git status	17
+git rm	git status -s	65
+git stash	git pull	15
+git stash	git stash	54
+git status	cargo run	1
+git status	cargo test	1
+git status	clear	1
+git status	git add .	9
+git status	git branch	1
+git status	git branch --show-current	1
+git status	git checkout -b	1
+git status	git checkout main	4
+git status	git commit --no-edit	1
+git status	git diff	5
+git status	git fetch	1
+git status	git log --oneline	1
+git status	git merge --abort	4
+git status	git pull	3
+git status	git push	3
+git status	git push -u origin	1
+git status	git push -u origin main	1
+git status	git remote -v	4
+git status	git stash	1
+git status	git status	38
+git status	git tag	1
+git status	ls -a	1
+git status	ls -la	2
+git status	npm install	1
+git status	npm run build	2
+git status	pwd	2
+git switch	git merge --no-ff	13
+git switch	git pull	26
+git switch	git stash pop	34
+git switch	git switch main	7
+git tag	git tag	85
+htop	sudo apt update	50
+iftop	sudo apt update	56
+iotop	sudo apt update	50
+kubectl	git status	7
+kubectl	kubectl get pods	22
+kubectl	kubectl get pods -w	21
+kubectl	kubectl get svc	22
+kubectl	kubectl logs	12
+ls	cargo build	6
+ls	cargo run	4
+ls	cargo test	2
+ls	cmake --build build	1
+ls	cmake -B build	3
+ls	df -h	1
+ls	docker compose build	2
+ls	git add .	1
+ls	git branch	3
+ls	git branch --show-current	1
+ls	git diff	1
+ls	git init	4
+ls	git log --oneline	1
+ls	git status	6
+ls	kubectl get ns	1
+ls	ls -a	1
+ls	ls -la	4
+ls	make	5
+ls	make clean	3
+ls	npm init -y	3
+ls	npm install	6
+ls	npm run build	6
+ls	npm start	1
+ls	npm test	1
+ls	pip install	1
+ls	pip install -r requirements.txt	6
+ls	ps aux	1
+ls	pwd	3
+ls	pytest	2
+ls	python3 -m venv .venv	6
+ls	source .venv/bin/activate	5
+ls	touch	1
+lz4	sudo apt update	43
+make	cmake -B build	8
+make	make	67
+nano	sudo apt update	23
+nasm	sudo apt update	60
+neofetch	sudo apt update	60
+ninja	sudo apt update	60
+npm init	npm install	77
+npm install	git status	17
+npm install	git status -s	4
+npm install	npm init -y	7
+npm install	npm run build	29
+npm install	npm test	20
+npm run	git status	12
+php	sudo apt update	64
+ping	sudo apt update	60
+pip freeze	python3 -m venv .venv	64
+pip install	pytest	19
+pip install	python -m pytest	43
+pip install	python3 -m venv .venv	27
+pkg-config	sudo apt update	50
+pnpm	pnpm build	40
+ps	free -h	65
+pv	sudo apt update	50
+pwd	cargo build	2
+pwd	cargo check	1
+pwd	cargo test	1
+pwd	cmake -B build	3
+pwd	df -h	2
+pwd	docker compose build	2
+pwd	docker compose up -d	4
+pwd	git init	2
+pwd	git log --oneline	7
+pwd	git status	6
+pwd	kubectl get ns	2
+pwd	ls -la	1
+pwd	make	4
+pwd	make clean	1
+pwd	npm install	6
+pwd	npm run build	2
+pwd	npm test	1
+pwd	pip install	5
+pwd	pip install -r requirements.txt	10
+pwd	ps aux	2
+pwd	python -m pytest	2
+pwd	python3 -m venv .venv	3
+pwd	source .venv/bin/activate	4
+pwd	uname -a	7
+python	deactivate	21
+python	pip install	7
+python	source .venv/bin/activate	28
+python3	python3 -m venv .venv	2
+python3	source .venv/bin/activate	68
+python3	source venv/bin/activate	15
+rg	sudo apt update	60
+rm	cmake -B build	33
+rm	npm install	60
+ruby	sudo apt update	50
+screen	sudo apt update	50
+sed	git status	15
+shellcheck	sudo apt update	64
+source	pip install	23
+source	pip install -r requirements.txt	65
+sqlite3	sudo apt update	50
+sshfs	sudo apt update	67
+sudo apt	sudo apt update	58
+systemctl	git status	23
+tcpdump	sudo apt update	69
+telnet	sudo apt update	50
+tmux	sudo apt update	31
+touch	git init	26
+valgrind	sudo apt update	60
+whois	sudo apt update	50
+xclip	sudo apt update	50
+yarn	yarn start	50

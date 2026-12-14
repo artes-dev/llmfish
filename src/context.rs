@@ -3,8 +3,12 @@ use std::{fmt::Write, path::Path};
 #[derive(Clone, Default)]
 pub struct Context {
     pub base: String,
-    history: Vec<String>,
-    files: Vec<String>,
+    pub sources: crate::sources::Sources,
+    pub(crate) history: Vec<String>,
+    pub(crate) files: Vec<String>,
+    pub(crate) output: Vec<String>,
+    pub(crate) failed: bool,
+    pub(crate) directory: String,
 }
 
 fn sensitive(s: &str) -> bool {
@@ -30,8 +34,12 @@ fn sensitive(s: &str) -> bool {
     .any(|k| lower.contains(k))
 }
 
-fn clean(s: &str) -> bool {
+pub(crate) fn clean(s: &str) -> bool {
     !s.contains("<|") && !s.chars().any(char::is_control) && !sensitive(s)
+}
+
+pub fn valid_directory(cwd: &str) -> bool {
+    Path::new(cwd).is_absolute() && cwd.len() <= 192 && clean(cwd)
 }
 
 pub fn eligible(s: &str) -> bool {
@@ -41,7 +49,8 @@ pub fn eligible(s: &str) -> bool {
 // Never render invisible text, terminal escapes or new shell operations.
 // The exact displayed suffix is the only text acceptance can insert.
 pub fn safe_suffix(line: &str, suffix: &str) -> bool {
-    !suffix.trim().is_empty()
+    !line.trim_end().ends_with([';', '|', '&', '>', '<'])
+        && !suffix.trim().is_empty()
         && suffix.len() <= 160
         && suffix.bytes().all(|b| matches!(b, b' '..=b'~'))
         && !suffix.contains([';', '|', '&', '>', '<', '(', ')', '$', '`', '\\', '#'])
@@ -50,11 +59,7 @@ pub fn safe_suffix(line: &str, suffix: &str) -> bool {
 
 impl Context {
     pub fn new(cwd: &str, history: &[String], screen: &str, status: &str) -> Self {
-        let cwd = if clean(cwd) && cwd.len() <= 192 {
-            cwd
-        } else {
-            "."
-        };
+        let cwd = if valid_directory(cwd) { cwd } else { "." };
         let mut files = Vec::new();
         if Path::new(cwd).is_absolute()
             && let Ok(entries) = std::fs::read_dir(cwd)
@@ -63,27 +68,45 @@ impl Context {
                 let Some(mut name) = item.file_name().to_str().map(str::to_owned) else {
                     continue;
                 };
-                if name.starts_with('.')
-                    || name.len() > 64
-                    || !clean(&name)
-                    || !name
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-                {
-                    continue;
-                }
                 if item.file_type().is_ok_and(|t| t.is_dir()) {
                     name.push('/');
                 }
                 files.push(name);
             }
-            files.sort();
         }
         let location = std::env::var_os("HOME")
             .and_then(|home| Path::new(cwd).strip_prefix(home).ok())
             .map(|part| Path::new("~").join(part))
             .unwrap_or_else(|| cwd.into());
-        let mut base = format!("<|cwd|>{}<|ls|>", location.display());
+        Self::from_parts(&location.to_string_lossy(), files, history, screen, status)
+    }
+
+    /// Build the same bounded context from a captured directory listing.
+    /// Replays must never consult the live filesystem.
+    pub fn from_parts(
+        cwd: &str,
+        mut files: Vec<String>,
+        history: &[String],
+        screen: &str,
+        status: &str,
+    ) -> Self {
+        files.truncate(128);
+        files.retain(|s| {
+            let name = s.strip_suffix('/').unwrap_or(s);
+            !name.starts_with('.')
+                && (1..=64).contains(&name.len())
+                && clean(name)
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        });
+        files.sort();
+        let cwd = if clean(cwd) && cwd.len() <= 192 {
+            cwd
+        } else {
+            "."
+        };
+        let mut base = format!("<|cwd|>{cwd}<|ls|>");
         let start = base.len();
         for name in files.iter().take(16) {
             if base.len() + name.len() - start > 144 {
@@ -129,11 +152,17 @@ impl Context {
             base.push_str(if failed { "<|err|>" } else { "<|out|>" });
             base.push_str(&output.join("\n"));
         }
-        Self {
+        let mut context = Self {
             base,
+            sources: Default::default(),
             history,
             files,
-        }
+            output: output.into_iter().map(String::from).collect(),
+            failed,
+            directory: cwd.rsplit('/').next().unwrap_or_default().to_owned(),
+        };
+        context.sources.screen = std::sync::Arc::new(crate::sources::Catalog::screen(&context));
+        context
     }
 
     pub fn matches<'a>(&'a self, line: &'a str) -> impl Iterator<Item = &'a String> {

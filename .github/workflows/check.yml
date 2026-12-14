@@ -39,3 +39,12 @@ jobs:
           cargo test --locked --release
           ./tests/install.sh
           /usr/bin/python3 tests/interactive.py
+          /usr/bin/python3 tests/context_pty.py
+      - name: Verify optional GGUF backend
+        run: |
+          ./setup.sh --terllm
+          cargo clippy --locked --release --all-features --all-targets -- -D warnings
+          cargo test --locked --release --all-features
+          PYTHONPATH=tools /usr/bin/python3 tests/distillation.py
+          TEST_TERLLM=1 /usr/bin/python3 tests/interactive.py
+          TEST_TERLLM=fallback /usr/bin/python3 tests/interactive.py

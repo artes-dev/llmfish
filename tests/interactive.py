@@ -3,7 +3,7 @@ import os
 import statistics
 import tempfile
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import pexpect
@@ -14,38 +14,50 @@ END = "\x1b8"
 CANCEL = "\x03"
 
 
-def ready(child, prompt="TEST> "):
+def ready(child, prompt="TEST> ", settle=0.12):
     # Respond to terminal identification and cursor queries from Fish 4.9.
     child.expect_exact("\x1b[0c")
     child.send("\x1b[1;1R\x1b[?1;2c")
     child.expect_exact(prompt)
-    time.sleep(0.12)
+    time.sleep(settle)
 
 
 @contextmanager
-def shell(history=20, screen=6):
-    with tempfile.TemporaryDirectory() as tmp:
+def shell(history=20, screen=6, *, state=None, personalize=False, options=None, settle=0.12):
+    with (tempfile.TemporaryDirectory() if state is None else nullcontext(state)) as tmp:
         root = Path(tmp)
         functions = root / "fish/functions"
-        functions.mkdir(parents=True)
-        (functions / "llmfish.fish").symlink_to(ROOT / "functions/llmfish.fish")
+        functions.mkdir(parents=True, exist_ok=True)
+        if not (functions / "llmfish.fish").exists():
+            (functions / "llmfish.fish").symlink_to(ROOT / "functions/llmfish.fish")
         (root / "fish/config.fish").write_text(
             'set -g fish_greeting\nfunction fish_prompt; echo -n "TEST> "; end\n'
         )
         cwd = root / "project"
-        cwd.mkdir()
+        cwd.mkdir(exist_ok=True)
         env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=tmp, XDG_DATA_HOME=tmp, XDG_CACHE_HOME=tmp,
+                   XDG_STATE_HOME=tmp, LLMFISH_PERSONALIZE="1" if personalize else "0",
                    TERM="xterm-256color", LLMFISH_HISTORY=str(history),
                    LLMFISH_SCREEN_LINES=str(screen))
-        for variable in ("LLMFISH_ACTIVE", "LLMFISH_MODEL", "fish_private_mode", "fish_history"):
+        for variable in ("LLMFISH_ACTIVE", "LLMFISH_MODEL", "LLMFISH_FALLBACK", "fish_private_mode", "fish_history"):
             env.pop(variable, None)
+        if history is None:
+            env.pop("LLMFISH_HISTORY")
+        for name in ("LLMFISH_GIT", "LLMFISH_PATHS", "LLMFISH_PROJECT"):
+            env.pop(name, None)
+        if options:
+            env.update(options)
+        backend = os.environ.get("TEST_TERLLM")
+        if backend in ("1", "fallback"):
+            key = "LLMFISH_MODEL" if backend == "1" else "LLMFISH_FALLBACK"
+            env[key] = str(ROOT / ".cache/terllm-v5.gguf")
         p = pexpect.spawn("fish", ["-c", "llmfish"], env=env, cwd=str(cwd),
                           encoding="utf-8", timeout=8, dimensions=(24, 100))
         p.delaybeforesend = 0
         try:
             p.expect_exact("\x1b[0c")
             p.send("\x1b[?1;2c")
-            ready(p)
+            ready(p, settle=settle)
             yield p
             p.send("exit 0\r")
             p.expect(pexpect.EOF)
@@ -85,6 +97,9 @@ def interactive():
         clear(p)
         suggest(p, "git sta", "tus")
         p.send("z")
+        # Fish may repaint the old prefix for syntax highlighting before
+        # consuming the new key. Inspect the overlay after the edit is visible.
+        p.expect_exact("z")
         quiet(p)
         p.send("\x7f")
         p.expect_exact(GHOST + "tus" + END)
@@ -145,6 +160,31 @@ def screen_context():
     print("PASS  changing only screen context changes a model prediction")
 
 
+def personalization():
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        profile = Path(tmp) / "llmfish/preferences"
+        with shell(state=tmp, personalize=True, history=0) as p:
+            p.send("echo disabled\r")
+            ready(p)
+        assert not profile.exists()
+        with shell(state=tmp, personalize=True, history=1) as p:
+            for cmd in ["echo learned-melon", "echo learned-melon", "false", " echo hidden", "echo password", "echo distinct"]:
+                p.send(cmd + "\r")
+                ready(p)
+            saved = profile.read_text()
+            assert saved.count("echo learned-melon") == 2, saved
+            assert not any(word in saved for word in ("false", "hidden", "password"))
+            assert profile.stat().st_mode & 0o777 == 0o600
+        with shell(state=tmp, personalize=True, history=1, screen=0) as p:
+            suggest(p, "echo learned-m", "elon")
+            clear(p)
+        subprocess.run([ROOT / "target/release/llmfish", "--forget"], check=True,
+                       env=dict(os.environ, XDG_STATE_HOME=tmp))
+        assert not profile.exists()
+    print("PASS  opt-in preferences, disabled history, sensitive and failed commands, restart and forget")
+
+
 def benchmark():
     def report(label, samples):
         print(f"{label} (n={len(samples)})  median {statistics.median(samples):.2f} ms"
@@ -152,17 +192,29 @@ def benchmark():
 
     with shell() as p:
         samples, continued = [], []
-        for _ in range(10):
+        for _ in range(50):
             for prefix, rest in [("git st", "atus"), ("cargo bu", "ild")]:
                 samples.append(suggest(p, prefix, rest))
                 continued.append(suggest(p, rest[0], rest[1:]))
                 clear(p)
         report("Warm prefix → visible suggestion", samples)
         report("Matching next key → visible remainder", continued)
+    if not os.environ.get("TEST_TERLLM"):
+        # Neither prefix has a ranked candidate or a long enough fragment.
+        # Their continuations require the character network.
+        with shell(history=0, screen=0) as p:
+            samples = []
+            for _ in range(50):
+                for prefix, rest in [("head -n 5 n", "otes"), ("cat /e", "tc")]:
+                    samples.append(suggest(p, prefix, rest))
+                    clear(p)
+            report("Character generator → visible suggestion", samples)
 
 
 if __name__ == "__main__":
     model_only()
     interactive()
     screen_context()
+    if not os.environ.get("TEST_TERLLM"):
+        personalization()
     benchmark()

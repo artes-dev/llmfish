@@ -1,5 +1,6 @@
-mod context;
-mod model;
+use llmfish::{Backend, context};
+mod collector;
+use llmfish::profile;
 mod terminal;
 mod worker;
 
@@ -25,6 +26,14 @@ fn setting(key: &str, maximum: usize) -> usize {
         .and_then(|v| v.parse().ok())
         .unwrap_or(maximum)
         .min(maximum)
+}
+
+fn history_limit() -> usize {
+    env::var("LLMFISH_HISTORY")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(1000)
+        .min(10000)
 }
 
 fn screen_tail(screen: &vt100::Screen, lines: usize) -> String {
@@ -64,6 +73,7 @@ fn fits(screen: &vt100::Screen, p: &Prediction) -> bool {
 
 #[derive(Default)]
 struct Display {
+    seed: Option<Vec<String>>,
     candidate: Option<Prediction>,
     drawn: usize,
     accepting: Option<Prediction>,
@@ -102,6 +112,24 @@ impl Display {
         screen: &vt100::Screen,
         reply: &mut File,
     ) -> Result<()> {
+        // The initial index uses separate NUL-terminated records. Never
+        // interpret a newline embedded in a history entry as another command.
+        if msg == "B" {
+            self.seed = Some(vec![]);
+            return Ok(());
+        }
+        if let Some(old) = msg.strip_prefix('H') {
+            if let Some(seed) = &mut self.seed
+                && seed.len() < 9980
+            {
+                seed.push(if old.len() <= 160 {
+                    old.to_owned()
+                } else {
+                    String::new()
+                });
+            }
+            return Ok(());
+        }
         self.clear()?;
         self.candidate = None;
         worker.cancel();
@@ -111,15 +139,20 @@ impl Display {
             let status = fields.next().unwrap_or("0").to_owned();
             let cwd = fields.next().unwrap_or("").to_owned();
             let history = fields
-                .take(setting("LLMFISH_HISTORY", 20))
+                .take(history_limit().min(20))
                 .map(str::to_owned)
                 .collect();
-            worker.warm(Prompt {
-                cwd,
-                status,
-                history,
-                screen: screen_tail(screen, setting("LLMFISH_SCREEN_LINES", 6)),
-            });
+            worker.warm(
+                Prompt {
+                    cwd,
+                    status,
+                    history,
+                    screen: screen_tail(screen, setting("LLMFISH_SCREEN_LINES", 6)),
+                },
+                self.seed.take(),
+            );
+        } else if let Some(line) = msg.strip_prefix('L') {
+            worker.learn(line);
         } else if let Some(line) = msg.strip_prefix('E') {
             if context::eligible(line) {
                 // A matching edit just advances through already-generated text.
@@ -148,7 +181,7 @@ impl Display {
     }
 }
 
-fn relay(mut master: File, mut events: File, mut reply: File, path: PathBuf) -> Result<()> {
+fn relay(mut master: File, mut events: File, mut reply: File, backend: Backend) -> Result<()> {
     let resized = Arc::new(AtomicBool::new(true));
     let stop = Arc::new(AtomicBool::new(false));
     flag::register(SIGWINCH, resized.clone())?;
@@ -156,7 +189,7 @@ fn relay(mut master: File, mut events: File, mut reply: File, path: PathBuf) -> 
         flag::register(sig, stop.clone())?;
     }
     let _guard = terminal::Raw::enter()?;
-    let mut worker = Worker::start(path)?;
+    let mut worker = Worker::start(backend)?;
     let mut display = Display::default();
     let mut parser = vt100::Parser::default();
     let mut pending = Vec::new();
@@ -245,6 +278,7 @@ fn relay(mut master: File, mut events: File, mut reply: File, path: PathBuf) -> 
             }
             for p in worker.results.try_iter() {
                 if p.id == worker.id() {
+                    display.clear()?;
                     display.candidate = Some(p);
                 }
             }
@@ -257,22 +291,31 @@ fn relay(mut master: File, mut events: File, mut reply: File, path: PathBuf) -> 
 fn main() -> Result<()> {
     if let Some(arg) = env::args_os().nth(1) {
         match arg.to_str() {
+            Some("--forget") => profile::forget()?,
             Some("--version" | "-V") => println!("llmfish {}", env!("CARGO_PKG_VERSION")),
             Some("--help" | "-h") => println!(
-                "Usage: llmfish [--help | --version]\n\nStart a Fish session with local inline suggestions.\nRight or Ctrl+F accepts. Type exit to leave.\n\nLLMFISH_HISTORY=0 disables history context.\nLLMFISH_SCREEN_LINES=0 disables screen context."
+                "Usage: llmfish [--help | --version | --forget]\n\nStart a Fish session with local inline suggestions.\nRight or Ctrl+F accepts. Type exit to leave.\n\nLLMFISH_HISTORY=0 disables history and personalization. Default 1000, maximum 10000.\nLLMFISH_PROJECT=0, LLMFISH_GIT=0 and LLMFISH_PATHS=0 disable individual context sources.\nLLMFISH_PERSONALIZE=1 learns successful commands locally. Use --forget to clear learned preferences.\nLLMFISH_SCREEN_LINES=0 disables screen context.\nLLMFISH_MODEL=/path/to/model.gguf selects a GGUF in a terllm-enabled build.\nLLMFISH_FALLBACK=/path/to/model.gguf uses it only on compact misses."
             ),
             _ => anyhow::bail!("unknown argument. Run llmfish --help for usage"),
         }
         return Ok(());
     }
-    let path = env::var_os("LLMFISH_MODEL")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".cache/terllm.gguf"));
-    ensure!(
-        path.is_file(),
-        "run ./setup.sh first (model missing at {})",
-        path.display()
-    );
+    let backend = match (
+        env::var_os("LLMFISH_MODEL"),
+        env::var_os("LLMFISH_FALLBACK"),
+    ) {
+        (None, None) => Backend::Compact,
+        (Some(p), None) => Backend::Gguf(PathBuf::from(p)),
+        (None, Some(p)) => Backend::Fallback(PathBuf::from(p)),
+        _ => anyhow::bail!("set only one of LLMFISH_MODEL and LLMFISH_FALLBACK"),
+    };
+    if let Backend::Gguf(path) | Backend::Fallback(path) = &backend {
+        ensure!(
+            cfg!(feature = "terllm"),
+            "GGUF support requires ./setup.sh --terllm"
+        );
+        ensure!(path.is_file(), "model missing at {}", path.display());
+    }
     ensure!(
         io::stdin().is_terminal() && io::stdout().is_terminal(),
         "requires an interactive terminal"
@@ -287,8 +330,13 @@ fn main() -> Result<()> {
         .tempdir()?;
     let events = terminal::fifo(&dir.path().join("events"))?;
     let reply = terminal::fifo(&dir.path().join("reply"))?;
-    let (pid, master) = terminal::spawn(dir.path(), &terminal::size()?)?;
-    relay(master, events, reply, path)?;
+    let cap = if matches!(backend, Backend::Gguf(_)) {
+        history_limit().min(20)
+    } else {
+        history_limit()
+    };
+    let (pid, master) = terminal::spawn(dir.path(), &terminal::size()?, cap)?;
+    relay(master, events, reply, backend)?;
     let code = terminal::wait(pid)?;
     drop(dir);
     std::process::exit(code);

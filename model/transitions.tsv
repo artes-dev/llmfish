@@ -1,0 +1,558 @@
+7z	sudo apt	100
+ag	sudo apt	100
+apt	sudo apt	100
+autoconf	sudo apt	100
+bash	sh	100
+bat	sudo apt	100
+bc	sudo apt	100
+cargo build	cargo run	31
+cargo build	cargo test	33
+cargo build	cd	19
+cargo build	git status	17
+cargo check	cargo build	100
+cargo new	cd	100
+cargo run	cd	55
+cargo run	git status	45
+cargo test	cargo run	100
+cat	cat	27
+cat	cd	5
+cat	cp	4
+cat	find	1
+cat	git add	2
+cat	git commit	2
+cat	git config	1
+cat	git fetch	1
+cat	git log	1
+cat	git merge	1
+cat	git pull	3
+cat	git push	2
+cat	git remote	3
+cat	git stash	1
+cat	git status	2
+cat	git tag	1
+cat	grep	1
+cat	ls	15
+cat	make	1
+cat	npm install	2
+cat	pip install	4
+cat	python	1
+cat	rm	3
+cat	tail	4
+cat	touch	1
+cat	wc	1
+ccache	sudo apt	100
+cd	cargo build	7
+cd	cargo run	5
+cd	cat	7
+cd	cd	15
+cd	clear	2
+cd	cmake	5
+cd	gcc	2
+cd	git branch	2
+cd	git init	2
+cd	git log	2
+cd	git pull	2
+cd	less	2
+cd	ls	14
+cd	make	5
+cd	mkdir	4
+cd	mv	2
+cd	npm init	4
+cd	npm start	2
+cd	pip install	2
+cd	pnpm	2
+cd	pwd	5
+cd	python3	4
+cd	rm	2
+cd	touch	2
+cd	yarn	2
+chmod	chmod	100
+clang	sudo apt	100
+clear	cargo build	2
+clear	cat	3
+clear	cd	5
+clear	cp	2
+clear	find	2
+clear	git add	2
+clear	git branch	2
+clear	git commit	4
+clear	git log	2
+clear	git remote	2
+clear	git stash	3
+clear	git status	2
+clear	grep	2
+clear	head	2
+clear	kubectl	3
+clear	ls	2
+clear	make	2
+clear	npm install	4
+clear	pip install	5
+clear	python	2
+clear	rm	4
+clear	source	2
+clear	tail	3
+clear	touch	2
+clear	wc	2
+cmake	cd	13
+cmake	cmake	75
+cmake	make	12
+colordiff	sudo apt	100
+cowsay	sudo apt	100
+cp	cat	8
+cp	cd	9
+cp	cp	30
+cp	ls	25
+cp	mkdir	10
+cp	mv	8
+cp	rm	9
+curl	tar	100
+df	du	100
+dig	sudo apt	100
+docker build	docker run	100
+docker compose	docker compose	100
+docker ps	docker exec	52
+docker ps	docker logs	48
+docker pull	docker run	100
+docker run	docker ps	100
+dos2unix	sudo apt	100
+du	ls	100
+echo	cat	2
+echo	echo	8
+echo	git add	4
+echo	git commit	1
+echo	git status	1
+echo	less	2
+echo	ls	5
+echo	mkdir	2
+echo	pip install	77
+exiftool	sudo apt	100
+ffmpeg	sudo apt	100
+figlet	sudo apt	100
+find	cat	67
+find	grep	33
+ftp	sudo apt	100
+fzf	sudo apt	100
+git add	git commit	83
+git add	git status	11
+git add	ls	6
+git branch	git add	10
+git branch	git branch	8
+git branch	git checkout	25
+git branch	git log	2
+git branch	git merge	6
+git branch	git pull	5
+git branch	git push	15
+git branch	git remote	8
+git branch	git status	3
+git branch	git switch	7
+git checkout	git branch	18
+git checkout	git checkout	18
+git checkout	git merge	31
+git checkout	git pull	15
+git checkout	git push	17
+git clone	cd	88
+git clone	ls	12
+git commit	git add	17
+git commit	git checkout	8
+git commit	git log	8
+git commit	git push	52
+git commit	git remote	8
+git commit	git status	8
+git config	git config	100
+git diff	clear	45
+git diff	git commit	55
+git fetch	git merge	50
+git fetch	git status	50
+git init	git add	100
+git log	cd	13
+git log	git add	15
+git log	git commit	3
+git log	git push	27
+git log	git status	14
+git log	npm install	4
+git log	source	3
+git merge	git add	15
+git merge	git branch	15
+git merge	git log	14
+git merge	git push	41
+git merge	git status	15
+git mv	git status	100
+git pull	git log	24
+git pull	git merge	26
+git pull	git push	24
+git pull	git stash	26
+git push	git branch	10
+git push	git fetch	13
+git push	git pull	13
+git push	git push	26
+git push	git remote	13
+git push	git status	25
+git remote	git fetch	9
+git remote	git pull	9
+git remote	git push	30
+git remote	git remote	51
+git rm	git status	100
+git stash	git pull	29
+git stash	git switch	71
+git status	cat	2
+git status	echo	4
+git status	git add	23
+git status	git branch	1
+git status	git checkout	7
+git status	git commit	10
+git status	git config	1
+git status	git diff	5
+git status	git fetch	1
+git status	git init	2
+git status	git log	1
+git status	git merge	5
+git status	git pull	7
+git status	git push	5
+git status	git remote	3
+git status	git restore	5
+git status	git stash	6
+git status	git status	1
+git status	git tag	2
+git status	ls	5
+git status	npm run	2
+git status	pwd	2
+git switch	git merge	16
+git switch	git pull	16
+git switch	git stash	50
+git switch	git switch	18
+git tag	git tag	100
+go	sudo apt	100
+grep	cat	68
+grep	grep	32
+head	head	100
+htop	sudo apt	100
+ifconfig	sudo apt	100
+iftop	sudo apt	100
+iotop	sudo apt	100
+jq	sudo apt	100
+kubectl	kubectl	100
+less	head	33
+less	less	67
+ls	7z	0
+ls	ag	0
+ls	autoconf	0
+ls	bash	0
+ls	bat	0
+ls	bc	0
+ls	cargo build	1
+ls	cargo run	1
+ls	cargo test	1
+ls	cat	3
+ls	ccache	0
+ls	cd	10
+ls	chmod	2
+ls	cmake	1
+ls	colordiff	0
+ls	cp	2
+ls	df	0
+ls	dig	0
+ls	docker compose	1
+ls	docker pull	0
+ls	dos2unix	0
+ls	exiftool	0
+ls	ffmpeg	0
+ls	figlet	0
+ls	find	1
+ls	ftp	0
+ls	fzf	0
+ls	gcc	1
+ls	git add	2
+ls	git branch	2
+ls	git diff	1
+ls	git log	1
+ls	git mv	0
+ls	git push	0
+ls	git stash	0
+ls	git status	1
+ls	go	0
+ls	grep	1
+ls	head	1
+ls	htop	0
+ls	iftop	0
+ls	iotop	0
+ls	jq	0
+ls	kubectl	2
+ls	less	2
+ls	ls	9
+ls	lsof	0
+ls	lz4	0
+ls	make	4
+ls	meson	0
+ls	mkdir	1
+ls	mtr	0
+ls	mv	2
+ls	mysql	0
+ls	nano	0
+ls	nasm	0
+ls	ncdu	0
+ls	netstat	0
+ls	ninja	0
+ls	node	0
+ls	npm init	1
+ls	npm install	3
+ls	npm run	1
+ls	npm start	1
+ls	npm test	1
+ls	nslookup	0
+ls	pandoc	0
+ls	parallel	0
+ls	pdftotext	0
+ls	php	0
+ls	pigz	0
+ls	ping	0
+ls	pip install	2
+ls	pkg-config	0
+ls	ps	0
+ls	psql	0
+ls	pv	0
+ls	pwd	2
+ls	pytest	1
+ls	python	1
+ls	python3	2
+ls	ranger	0
+ls	rg	0
+ls	rm	4
+ls	ruby	0
+ls	scp	0
+ls	screen	0
+ls	shellcheck	0
+ls	socat	0
+ls	source	1
+ls	sqlite3	0
+ls	ssh	1
+ls	strace	0
+ls	sudo apt	7
+ls	sudo systemctl	0
+ls	tail	1
+ls	tar	4
+ls	tcpdump	0
+ls	telnet	0
+ls	tmux	0
+ls	touch	1
+ls	traceroute	0
+ls	tree	0
+ls	unzip	1
+ls	valgrind	0
+ls	vim	1
+ls	wc	1
+ls	xsel	0
+ls	zip	1
+ls	zstd	0
+lsof	sudo apt	100
+lz4	sudo apt	100
+make	cd	21
+make	cmake	21
+make	make	59
+mc	sudo apt	100
+meson	sudo apt	100
+mkdir	cd	70
+mkdir	echo	6
+mkdir	mkdir	14
+mkdir	touch	11
+mtr	sudo apt	100
+mv	cd	17
+mv	ls	83
+mysql	sudo apt	100
+nano	sudo apt	100
+nasm	sudo apt	100
+ncdu	sudo apt	100
+neofetch	sudo apt	100
+netstat	sudo apt	100
+ninja	sudo apt	100
+nm	npm run	100
+nmap	sudo apt	100
+node	node	100
+npm init	npm install	100
+npm install	git status	19
+npm install	npm init	22
+npm install	npm run	20
+npm install	npm test	19
+npm install	touch	20
+npm run	npm init	100
+npm start	cd	100
+nslookup	sudo apt	100
+pandoc	sudo apt	100
+parallel	sudo apt	100
+pdftotext	sudo apt	100
+php	sudo apt	100
+pigz	sudo apt	100
+ping	sudo apt	100
+pip freeze	git add	45
+pip freeze	python	55
+pip install	black	1
+pip install	cd	2
+pip install	ls	3
+pip install	pip freeze	3
+pip install	pip install	1
+pip install	pytest	1
+pip install	python	82
+pip install	python3	3
+pip install	ruff	1
+pip install	touch	2
+pip list	pip freeze	100
+pkg-config	sudo apt	100
+pnpm	pnpm	100
+ps	free	100
+psql	sudo apt	100
+pv	sudo apt	100
+pwd	cargo build	1
+pwd	cat	2
+pwd	cd	10
+pwd	cmake	1
+pwd	cp	1
+pwd	df	1
+pwd	docker compose	2
+pwd	find	1
+pwd	git add	1
+pwd	git commit	1
+pwd	git log	2
+pwd	git merge	1
+pwd	git status	1
+pwd	grep	1
+pwd	kubectl	1
+pwd	less	1
+pwd	ls	4
+pwd	make	2
+pwd	mv	1
+pwd	node	1
+pwd	npm install	2
+pwd	pip install	13
+pwd	ps	1
+pwd	python	11
+pwd	python3	1
+pwd	rm	2
+pwd	scp	1
+pwd	source	2
+pwd	ssh	1
+pwd	sudo apt	8
+pwd	sudo systemctl	1
+pwd	tail	1
+pwd	tar	3
+pwd	uname	2
+pwd	wc	1
+python	cd	1
+python	deactivate	1
+python	echo	52
+python	pip install	46
+python	source	1
+python3	ls	1
+python3	pip install	85
+python3	python3	3
+python3	source	10
+ranger	sudo apt	100
+redis-cli	sudo apt	100
+rg	sudo apt	100
+rm	cmake	11
+rm	ls	24
+rm	npm install	21
+rm	rm	34
+rm	tar	10
+rsync	sudo apt	100
+ruby	sudo apt	100
+scp	ssh	100
+screen	sudo apt	100
+shellcheck	sudo apt	100
+socat	sudo apt	100
+source	pip install	86
+source	python3	14
+sqlite3	sudo apt	100
+sshfs	sudo apt	100
+strace	sudo apt	100
+sudo apt	7z	1
+sudo apt	ag	1
+sudo apt	autoconf	1
+sudo apt	bat	1
+sudo apt	bc	1
+sudo apt	ccache	1
+sudo apt	colordiff	1
+sudo apt	dig	1
+sudo apt	dos2unix	1
+sudo apt	exiftool	1
+sudo apt	ffmpeg	1
+sudo apt	figlet	1
+sudo apt	ftp	1
+sudo apt	fzf	1
+sudo apt	go	1
+sudo apt	htop	1
+sudo apt	iftop	1
+sudo apt	iotop	1
+sudo apt	jq	1
+sudo apt	lsof	1
+sudo apt	lz4	1
+sudo apt	meson	1
+sudo apt	mtr	1
+sudo apt	mysql	1
+sudo apt	nano	1
+sudo apt	nasm	1
+sudo apt	ncdu	1
+sudo apt	netstat	1
+sudo apt	ninja	1
+sudo apt	nslookup	1
+sudo apt	pandoc	1
+sudo apt	parallel	1
+sudo apt	pdftotext	1
+sudo apt	php	1
+sudo apt	pigz	1
+sudo apt	ping	1
+sudo apt	pkg-config	1
+sudo apt	psql	1
+sudo apt	pv	1
+sudo apt	ranger	1
+sudo apt	rg	1
+sudo apt	ruby	1
+sudo apt	screen	1
+sudo apt	shellcheck	1
+sudo apt	socat	1
+sudo apt	sqlite3	1
+sudo apt	strace	1
+sudo apt	sudo apt	45
+sudo apt	tcpdump	1
+sudo apt	telnet	1
+sudo apt	tmux	1
+sudo apt	traceroute	1
+sudo apt	tree	1
+sudo apt	valgrind	1
+sudo apt	xsel	1
+sudo apt	zstd	1
+sudo systemctl	systemctl	100
+systemctl	sudo systemctl	100
+tail	cat	26
+tail	tail	74
+tar	cd	20
+tar	ls	23
+tar	mv	11
+tar	rm	35
+tar	unzip	12
+tcpdump	sudo apt	100
+telnet	sudo apt	100
+tig	sudo apt	100
+tmux	sudo apt	100
+touch	chmod	8
+touch	git add	23
+touch	ls	17
+touch	mkdir	11
+touch	node	18
+touch	python	17
+touch	python3	8
+tr	tar	100
+traceroute	sudo apt	100
+tree	sudo apt	100
+unzip	cd	100
+valgrind	sudo apt	100
+vim	cat	100
+w	wc	100
+wc	tail	48
+wc	wc	52
+wget	tar	82
+wget	unzip	18
+whois	sudo apt	100
+xclip	sudo apt	100
+xsel	sudo apt	100
+yarn	yarn	100
+zip	mv	100
+zstd	sudo apt	100
