@@ -128,11 +128,19 @@ def screen_context():
     # No file named bagel.txt exists and Fish history is not sent to the model.
     for rows in (0, 1):
         with shell(history=0, screen=rows) as p:
+            # Starting Fish and loading the model are independent. Wait for an
+            # actual prediction in both sessions before comparing screen input.
+            suggest(p, "git sta", "tus")
+            clear(p)
             p.send("echo bagel.txt\r")
+            p.expect_exact("\rbagel.txt\r\n")
             ready(p)
-            p.send("cat bag")
-            hit = p.expect_exact([GHOST + "el.txt" + END, pexpect.TIMEOUT], timeout=1.0) == 0
-            assert hit == bool(rows), (rows, p.before)
+            if rows:
+                suggest(p, "cat bag", "el.txt")
+            else:
+                p.send("cat bag")
+                match = p.expect_exact([GHOST + "el.txt" + END, pexpect.TIMEOUT], timeout=1.0)
+                assert match == 1, "unexpected filename with screen and history disabled"
             clear(p)
     print("PASS  changing only screen context changes a model prediction")
 
