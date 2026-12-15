@@ -12,8 +12,8 @@ from corpus import MODEL, ROOT, benchmark
 
 def replay(rows, mode, executable=None):
     args = [executable or ROOT / "target/release/examples/replay"]
-    if mode == "fallback":
-        args.append("--fallback")
+    if mode in ("fallback", "serial", "fallback-stats"):
+        args.append(f"--{mode}")
     if mode != "compact":
         args.append(teacher.WEIGHTS)
     # Never pass the untyped target to inference.

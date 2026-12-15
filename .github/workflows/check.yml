@@ -27,24 +27,24 @@ jobs:
           tar -xf fish.tar.xz fish
           ln -s fish fish_indent
           echo "$PWD" >> "$GITHUB_PATH"
-      - name: Check source and build the plugin
+      - name: Check source and test the compact-only build
         run: |
           cargo fmt --check
           shellcheck setup.sh tests/install.sh
-          fish_indent --check integration.fish functions/llmfish.fish
-          ./setup.sh
-          cargo clippy --locked --release --all-targets -- -D warnings
-      - name: Test the release build
-        run: |
-          cargo test --locked --release
-          ./tests/install.sh
+          fish_indent --check integration.fish functions/llmfish.fish completions/npm.fish
+          ./setup.sh --compact
+          cargo clippy --locked --release --no-default-features --all-targets -- -D warnings
+          cargo test --locked --release --no-default-features
           /usr/bin/python3 tests/interactive.py
           /usr/bin/python3 tests/context_pty.py
-      - name: Verify optional GGUF backend
+          /usr/bin/python3 tests/history_pty.py
+      - name: Test default installation, smart fallback and model overrides
         run: |
-          ./setup.sh --terllm
-          cargo clippy --locked --release --all-features --all-targets -- -D warnings
-          cargo test --locked --release --all-features
+          ./tests/install.sh
+          cargo clippy --locked --release --all-targets -- -D warnings
+          cargo test --locked --release
           PYTHONPATH=tools /usr/bin/python3 tests/distillation.py
+          TEST_TERLLM=default /usr/bin/python3 tests/interactive.py
+          /usr/bin/python3 tests/history_pty.py
           TEST_TERLLM=1 /usr/bin/python3 tests/interactive.py
           TEST_TERLLM=fallback /usr/bin/python3 tests/interactive.py

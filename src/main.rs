@@ -1,5 +1,6 @@
 use llmfish::{Backend, context};
 mod collector;
+mod full_history;
 use llmfish::profile;
 mod terminal;
 mod worker;
@@ -12,13 +13,13 @@ use std::{
     fs::File,
     io::{self, IsTerminal, Read, Write},
     os::fd::AsRawFd,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
 };
-use worker::{Prediction, Prompt, Worker};
+use worker::{Prediction, Prompt, Seed, Worker};
 
 fn setting(key: &str, maximum: usize) -> usize {
     env::var(key)
@@ -73,7 +74,7 @@ fn fits(screen: &vt100::Screen, p: &Prediction) -> bool {
 
 #[derive(Default)]
 struct Display {
-    seed: Option<Vec<String>>,
+    seed: Option<Seed>,
     candidate: Option<Prediction>,
     drawn: usize,
     accepting: Option<Prediction>,
@@ -114,15 +115,18 @@ impl Display {
     ) -> Result<()> {
         // The initial index uses separate NUL-terminated records. Never
         // interpret a newline embedded in a history entry as another command.
-        if msg == "B" {
-            self.seed = Some(vec![]);
+        if let Some(store) = msg.strip_prefix('B') {
+            self.seed = Some(Seed {
+                store: store.to_owned(),
+                older: vec![],
+            });
             return Ok(());
         }
         if let Some(old) = msg.strip_prefix('H') {
             if let Some(seed) = &mut self.seed
-                && seed.len() < 9980
+                && seed.older.len() < 9980
             {
-                seed.push(if old.len() <= 160 {
+                seed.older.push(if old.len() <= 160 {
                     old.to_owned()
                 } else {
                     String::new()
@@ -142,15 +146,13 @@ impl Display {
                 .take(history_limit().min(20))
                 .map(str::to_owned)
                 .collect();
-            worker.warm(
-                Prompt {
-                    cwd,
-                    status,
-                    history,
-                    screen: screen_tail(screen, setting("LLMFISH_SCREEN_LINES", 6)),
-                },
-                self.seed.take(),
-            );
+            worker.warm(Prompt {
+                cwd,
+                status,
+                history,
+                screen: screen_tail(screen, setting("LLMFISH_SCREEN_LINES", 6)),
+                seed: self.seed.take(),
+            });
         } else if let Some(line) = msg.strip_prefix('L') {
             worker.learn(line);
         } else if let Some(line) = msg.strip_prefix('E') {
@@ -288,31 +290,58 @@ fn relay(mut master: File, mut events: File, mut reply: File, backend: Backend) 
     display.clear()
 }
 
+// Only discover weights alongside this checkout's target/<profile>/llmfish.
+// Never load a model supplied by the directory where the shell was opened.
+fn default_weights(executable: &Path) -> Option<PathBuf> {
+    let target = executable.parent()?.parent()?;
+    if target.file_name()? != "target" {
+        return None;
+    }
+    let relative = include_str!("../model/teacher.sha256")
+        .split_whitespace()
+        .nth(1)?;
+    let path = target.parent()?.join(relative);
+    path.is_file().then_some(path)
+}
+
+fn select_backend(
+    model: Option<PathBuf>,
+    fallback: Option<PathBuf>,
+    executable: Option<&Path>,
+) -> Result<Backend> {
+    match (model, fallback) {
+        (Some(path), None) => Ok(Backend::Gguf(path)),
+        (None, Some(path)) if path == Path::new("0") => Ok(Backend::Compact),
+        (None, Some(path)) => Ok(Backend::Fallback(path)),
+        (None, None) if cfg!(feature = "terllm") => Ok(executable
+            .and_then(default_weights)
+            .map_or(Backend::Compact, Backend::Fallback)),
+        (None, None) => Ok(Backend::Compact),
+        _ => anyhow::bail!("set only one of LLMFISH_MODEL and LLMFISH_FALLBACK"),
+    }
+}
+
 fn main() -> Result<()> {
     if let Some(arg) = env::args_os().nth(1) {
         match arg.to_str() {
             Some("--forget") => profile::forget()?,
             Some("--version" | "-V") => println!("llmfish {}", env!("CARGO_PKG_VERSION")),
             Some("--help" | "-h") => println!(
-                "Usage: llmfish [--help | --version | --forget]\n\nStart a Fish session with local inline suggestions.\nRight or Ctrl+F accepts. Type exit to leave.\n\nLLMFISH_HISTORY=0 disables history and personalization. Default 1000, maximum 10000.\nLLMFISH_PROJECT=0, LLMFISH_GIT=0 and LLMFISH_PATHS=0 disable individual context sources.\nLLMFISH_PERSONALIZE=1 learns successful commands locally. Use --forget to clear learned preferences.\nLLMFISH_SCREEN_LINES=0 disables screen context.\nLLMFISH_MODEL=/path/to/model.gguf selects a GGUF in a terllm-enabled build.\nLLMFISH_FALLBACK=/path/to/model.gguf uses it only on compact misses."
+                "Usage: llmfish [--help | --version | --forget]\n\nStart a Fish session with local inline suggestions.\nRight or Ctrl+F accepts. Type exit to leave.\n\nLLMFISH_HISTORY=all (default) searches saved Fish history only after a miss.\nA number limits history to 0-10000 entries and disables the full search. 0 also disables personalization.\nLLMFISH_PROJECT=0, LLMFISH_GIT=0 and LLMFISH_PATHS=0 disable individual context sources.\nLLMFISH_PERSONALIZE=1 learns successful commands locally. Use --forget to clear learned preferences.\nLLMFISH_SCREEN_LINES=0 disables screen context.\nSmart fallback to terllm v5 is the default with ./setup.sh. Use ./setup.sh --compact for a smaller build.\nLLMFISH_FALLBACK=0 uses only compact predictions. A GGUF path overrides the fallback weights.\nLLMFISH_MODEL=/path/to/model.gguf uses that model alone. Set only one model variable."
             ),
             _ => anyhow::bail!("unknown argument. Run llmfish --help for usage"),
         }
         return Ok(());
     }
-    let backend = match (
-        env::var_os("LLMFISH_MODEL"),
-        env::var_os("LLMFISH_FALLBACK"),
-    ) {
-        (None, None) => Backend::Compact,
-        (Some(p), None) => Backend::Gguf(PathBuf::from(p)),
-        (None, Some(p)) => Backend::Fallback(PathBuf::from(p)),
-        _ => anyhow::bail!("set only one of LLMFISH_MODEL and LLMFISH_FALLBACK"),
-    };
+    let backend = select_backend(
+        env::var_os("LLMFISH_MODEL").map(PathBuf::from),
+        env::var_os("LLMFISH_FALLBACK").map(PathBuf::from),
+        env::current_exe().ok().as_deref(),
+    )?;
     if let Backend::Gguf(path) | Backend::Fallback(path) = &backend {
         ensure!(
             cfg!(feature = "terllm"),
-            "GGUF support requires ./setup.sh --terllm"
+            "GGUF support requires the default build. Run ./setup.sh"
         );
         ensure!(path.is_file(), "model missing at {}", path.display());
     }
@@ -330,6 +359,10 @@ fn main() -> Result<()> {
         .tempdir()?;
     let events = terminal::fifo(&dir.path().join("events"))?;
     let reply = terminal::fifo(&dir.path().join("reply"))?;
+    std::fs::write(
+        dir.path().join("npm.fish"),
+        include_bytes!("../completions/npm.fish"),
+    )?;
     let cap = if matches!(backend, Backend::Gguf(_)) {
         history_limit().min(20)
     } else {
@@ -345,6 +378,41 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_uses_only_the_checkout_v5_cache_when_available() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join(".cache");
+        std::fs::create_dir(&cache).unwrap();
+        let exe = tmp.path().join("target/release/llmfish");
+        let default = || select_backend(None, None, Some(&exe)).unwrap();
+        std::fs::write(cache.join("terllm.gguf"), []).unwrap();
+        assert!(matches!(default(), Backend::Compact));
+        let v5 = cache.join("terllm-v5.gguf");
+        std::fs::write(&v5, []).unwrap();
+        if cfg!(feature = "terllm") {
+            assert!(matches!(default(), Backend::Fallback(p) if p == v5));
+        } else {
+            assert!(matches!(default(), Backend::Compact));
+        }
+        assert!(default_weights(&tmp.path().join("other/bin/llmfish")).is_none());
+        assert!(matches!(
+            select_backend(None, Some("0".into()), Some(&exe)).unwrap(),
+            Backend::Compact
+        ));
+    }
+
+    #[test]
+    fn explicit_model_selection_takes_precedence_over_discovery() {
+        let custom = PathBuf::from("custom.gguf");
+        assert!(
+            matches!(select_backend(Some(custom.clone()), None, None).unwrap(), Backend::Gguf(p) if p == custom)
+        );
+        assert!(
+            matches!(select_backend(None, Some(custom.clone()), None).unwrap(), Backend::Fallback(p) if p == custom)
+        );
+        assert!(select_backend(Some(custom.clone()), Some(custom), None).is_err());
+    }
 
     #[test]
     fn screen_excludes_scrollback_and_ansi() {

@@ -432,6 +432,15 @@ fn scaled(p: f32) -> u8 {
 }
 
 impl Model {
+    #[cfg(feature = "terllm")]
+    pub(crate) fn forecast(&self, ctx: &Context, line: &str) -> ([f32; 96], f32) {
+        let prediction = self.sequence.next(&Signals::new(ctx), line);
+        (
+            prediction.0[..96].try_into().unwrap(),
+            prediction.distance(0),
+        )
+    }
+
     fn knows(&self, s: &str) -> bool {
         self.syntax
             .binary_search_by(|(key, _)| key.as_ref().cmp(s))

@@ -2,6 +2,8 @@
 pub mod compact;
 pub mod context;
 #[cfg(feature = "terllm")]
+mod fallback;
+#[cfg(feature = "terllm")]
 mod model;
 pub mod profile;
 pub mod sources;
@@ -34,7 +36,7 @@ impl Engine {
         #[cfg(not(feature = "terllm"))]
         anyhow::ensure!(
             matches!(backend, Backend::Compact),
-            "GGUF support requires ./setup.sh --terllm"
+            "GGUF support requires the default build. Run ./setup.sh"
         );
         Ok(Self {
             compact: (!matches!(backend, Backend::Gguf(_))).then(compact::Model::load),
@@ -76,7 +78,7 @@ impl Session<'_> {
             .gguf
             .as_mut()
             .ok_or_else(|| anyhow::anyhow!("missing teacher"))?;
-        let suffix = model.generate(&ctx.prompt(line), || false)?;
+        let suffix = model.generate(&ctx.prompt(line), || false, None)?;
         Ok(if safe_suffix(line, &suffix) {
             suffix
         } else {
@@ -108,6 +110,18 @@ impl Session<'_> {
         line: &str,
         stale: impl Fn() -> bool,
     ) -> Option<String> {
+        self.predict_with_fallback_gate(ctx, line, stale, || true)
+    }
+
+    /// The interactive worker can cancel a transient miss before starting
+    /// GGUF inference. Direct replay has no stream of overlapping edits.
+    pub fn predict_with_fallback_gate(
+        &mut self,
+        ctx: &Context,
+        line: &str,
+        stale: impl Fn() -> bool,
+        _allow_fallback: impl FnOnce() -> bool,
+    ) -> Option<String> {
         if !eligible(line) || stale() {
             return None;
         }
@@ -137,7 +151,20 @@ impl Session<'_> {
         if let Some(s) = &mut self.gguf
             && !stale()
         {
-            let generated = s.generate(&ctx.prompt(line), &stale).unwrap_or_default();
+            let policy = if let Some(model) = self.compact {
+                let Some(policy) = fallback::Fallback::new(model, ctx, line) else {
+                    return first.filter(|_| !stale()).map(str::to_owned);
+                };
+                if !_allow_fallback() || stale() {
+                    return None;
+                }
+                Some(policy)
+            } else {
+                None
+            };
+            let generated = s
+                .generate(&ctx.prompt(line), &stale, policy.as_ref())
+                .unwrap_or_default();
             if !stale() {
                 return if safe_suffix(line, &generated) {
                     Some(generated)

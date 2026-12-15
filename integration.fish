@@ -2,11 +2,17 @@
 # text travels through argv, terminal escape sequences or a history file.
 set -g __llmfish_dir "$LLMFISH_CHANNEL"
 set -e LLMFISH_CHANNEL
+# Load the npm guard on demand, after user and vendor completions.
+set -ga fish_complete_path "$__llmfish_dir"
 set -gx LLMFISH_ACTIVE 1
 set -g fish_autosuggestion_enabled 0
 set -g __llmfish_limit $LLMFISH_HISTORY_LIMIT
 set -e LLMFISH_HISTORY_LIMIT
 set -g __llmfish_recent (math "min(20, $__llmfish_limit)")
+set -g __llmfish_beyond (math "$__llmfish_limit + 1")
+if not set -q LLMFISH_HISTORY; or test "$LLMFISH_HISTORY" = all
+    set -g __llmfish_full 1
+end
 
 function __llmfish_prompt --on-event fish_prompt
     set -l result $status
@@ -32,13 +38,23 @@ function __llmfish_prompt --on-event fish_prompt
     begin
         # Seed older commands once, then update the Rust index from the
         # small recent window. Reseed after a history switch or clear.
-        if test $__llmfish_limit -gt 20
-            if not set -q __llmfish_indexed; or test "$__llmfish_indexed" != "$fish_history"; or not set -q history[21]
-                printf 'B\0'
-                if set -q history[21]
+        if test $__llmfish_limit -gt 20; or set -q __llmfish_full
+            set -l session fish
+            if set -q fish_history
+                set session "$fish_history"
+            end
+            if not set -q __llmfish_indexed; or test "$__llmfish_indexed" != "$session"; or not set -q history[21]
+                # Only pass the active store's identity. Never expand the
+                # entire history or run a history search on the prompt path.
+                if set -q __llmfish_full; and test -n "$session"; and set -q history[$__llmfish_beyond]
+                    printf 'B%s\n%s\0' "$session" "$__fish_user_data_dir"
+                else
+                    printf 'B\0'
+                end
+                if test $__llmfish_limit -gt 20; and set -q history[21]
                     printf 'H%s\0' $history[21..$__llmfish_limit]
                 end
-                set -g __llmfish_indexed "$fish_history"
+                set -g __llmfish_indexed "$session"
             end
         end
         set -l cwd "$PWD"
@@ -52,6 +68,9 @@ function __llmfish_prompt --on-event fish_prompt
 end
 
 function __llmfish_stop --on-event fish_preexec
+    if string match -qr '(^|[ ;|])history[[:space:]]+(-+)?(delete|clear|merge|d\b|c\b)' -- "$argv[1]"
+        set -e __llmfish_indexed
+    end
     set -g __llmfish_executing 1
     set -e __llmfish_editing
     printf 'X\0' >$__llmfish_dir/events

@@ -17,7 +17,7 @@ WEIGHTS = ROOT / FILENAME
 
 def verify():
     if not WEIGHTS.is_file() or hashlib.sha256(WEIGHTS.read_bytes()).hexdigest() != DIGEST:
-        raise ValueError("Missing or incorrect terllm v5 GGUF. Run ./setup.sh --terllm")
+        raise ValueError("Missing or incorrect terllm v5 GGUF. Run ./setup.sh")
 
 
 def prompt(row):

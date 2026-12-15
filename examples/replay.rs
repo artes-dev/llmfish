@@ -78,19 +78,28 @@ fn main() -> Result<()> {
             "--features" | "--vectors" | "--mine" | "--choices" | "--sources" | "--enriched"
             | "--without-sources",
         ) => Backend::Compact,
-        Some("--teacher" | "--distribution" | "--trace" | "--fallback") => {
+        Some(
+            "--teacher" | "--distribution" | "--trace" | "--fallback" | "--fallback-stats"
+            | "--serial",
+        ) => {
             let model = env::args_os()
                 .nth(2)
                 .ok_or_else(|| anyhow::anyhow!("missing model"))?
                 .into();
-            if path.as_deref() != Some("--fallback") {
-                Backend::Gguf(model)
-            } else {
+            if matches!(path.as_deref(), Some("--fallback" | "--fallback-stats")) {
                 Backend::Fallback(model)
+            } else {
+                Backend::Gguf(model)
             }
         }
         Some(p) => Backend::Gguf(p.into()),
     })?;
+    // Recreate the old fallback without adding a legacy mode to the plugin.
+    // Keep both sessions warm, but never prefill v5 before a compact miss.
+    let serial = (path.as_deref() == Some("--serial"))
+        .then(|| Engine::load(Backend::Compact))
+        .transpose()?;
+    let mut compact = serial.as_ref().map(Engine::session).transpose()?;
     let mut session = engine.session()?;
     let mut out = io::BufWriter::new(io::stdout().lock());
     for row in io::stdin().lock().lines() {
@@ -193,11 +202,32 @@ fn main() -> Result<()> {
             writeln!(out)?;
             continue;
         }
-        session.warm(&ctx);
+        if compact.is_none() {
+            session.warm(&ctx);
+        }
+        let mut invoked = false;
         let start = Instant::now();
-        let suffix = session.predict(&ctx, line, || false).unwrap_or_default();
+        let suffix = compact
+            .as_mut()
+            .and_then(|c| c.predict(&ctx, line, || false))
+            .or_else(|| {
+                session.predict_with_fallback_gate(
+                    &ctx,
+                    line,
+                    || false,
+                    || {
+                        invoked = true;
+                        true
+                    },
+                )
+            })
+            .unwrap_or_default();
         let ns = start.elapsed().as_nanos() as u64;
-        writeln!(out, "{}", json!([suffix, ns]))?;
+        if path.as_deref() == Some("--fallback-stats") {
+            writeln!(out, "{}", json!([suffix, ns, invoked]))?;
+        } else {
+            writeln!(out, "{}", json!([suffix, ns]))?;
+        }
     }
     Ok(())
 }

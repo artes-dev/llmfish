@@ -1,3 +1,4 @@
+use crate::fallback::Fallback;
 use anyhow::{Result, ensure};
 use llama_cpp_2::{
     context::{LlamaContext, params::LlamaContextParams},
@@ -215,29 +216,67 @@ impl Session<'_> {
         Ok(result)
     }
 
-    pub fn generate(&mut self, prompt: &str, stale: impl Fn() -> bool) -> Result<String> {
+    fn next_token(
+        &self,
+        fallback: Option<&Fallback<'_>>,
+        generated: &[u8],
+    ) -> Option<(LlamaToken, Vec<u8>)> {
+        let logits = self.ctx.get_logits();
+        let (index, &best) = logits
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.total_cmp(b.1))?;
+        let token = LlamaToken(index as i32);
+        if self.vocab.is_eog(token) || self.vocab.is_control(token) {
+            return None;
+        }
+        let mass: f32 = logits.iter().map(|l| (l - best).exp()).sum();
+        let probability = mass.recip();
+        let piece = self.vocab.token_to_piece(token, false, None);
+        let Some(policy) = fallback else {
+            return (probability >= 0.35).then_some((token, piece));
+        };
+        if policy.accept(&piece, probability, generated) {
+            return Some((token, piece));
+        }
+        // Only reconsider the first token. Reuse the same logits, never
+        // run another GGUF pass or branch into multiple decode paths.
+        const MIN_ALTERNATIVE: f32 = 0.08;
+        if !generated.is_empty() || probability < MIN_ALTERNATIVE {
+            return None;
+        }
+        let floor = best + (MIN_ALTERNATIVE * mass).ln();
+        logits
+            .iter()
+            .enumerate()
+            .filter(|&(i, &score)| i != index && score >= floor)
+            .filter_map(|(i, &score)| {
+                let t = LlamaToken(i as i32);
+                if self.vocab.is_control(t) || self.vocab.is_eog(t) {
+                    return None;
+                }
+                let text = self.vocab.token_to_piece(t, false, None);
+                policy.alternative(&text).then_some((score, t, text))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, t, text)| (t, text))
+    }
+
+    pub fn generate(
+        &mut self,
+        prompt: &str,
+        stale: impl Fn() -> bool,
+        fallback: Option<&Fallback<'_>>,
+    ) -> Result<String> {
         self.prefill(prompt)?;
         let mut bytes = Vec::new();
         for _ in 0..24 {
             if stale() {
                 return Ok(String::new());
             }
-            let logits = self.ctx.get_logits();
-            let (index, &best) = logits
-                .iter()
-                .enumerate()
-                .max_by(|a, b| a.1.total_cmp(b.1))
-                .unwrap();
-            let token = LlamaToken(index as i32);
-            if self.vocab.is_eog(token) || self.vocab.is_control(token) {
+            let Some((token, piece)) = self.next_token(fallback, &bytes) else {
                 break;
-            }
-            // Keep deterministic, sufficiently likely continuations only.
-            let mass: f32 = logits.iter().map(|l| (l - best).exp()).sum();
-            if mass.recip() < 0.35 {
-                break;
-            }
-            let piece = self.vocab.token_to_piece(token, false, None);
+            };
             if piece.is_empty() || piece.iter().any(u8::is_ascii_control) {
                 break;
             }

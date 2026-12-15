@@ -19,7 +19,7 @@ use std::{
 };
 
 pub enum Request {
-    Prompt(u64, Arc<Prompt>, Option<Vec<String>>),
+    Prompt(u64, Arc<Prompt>),
     Learn(String),
     Directory(u64, String),
     Stop,
@@ -47,6 +47,7 @@ pub fn run(
     let mut prompt_id = 0;
     let project_on = compact && enabled("LLMFISH_PROJECT");
     let git_on = compact && enabled("LLMFISH_GIT");
+    let full = crate::full_history::enabled();
     while let Ok(request) = input.recv() {
         match request {
             Request::Stop => break,
@@ -59,13 +60,13 @@ pub fn run(
                     }
                 }
             }
-            Request::Prompt(id, p, seed) => {
+            Request::Prompt(id, p) => {
                 let stale = || current.load(Ordering::Acquire) != id;
                 if cap > 20
                     && compact
                     && let Ok(mut index) = history.lock()
                 {
-                    index.refresh(&p.history, seed.as_deref(), cap);
+                    index.refresh(&p.history, p.seed.as_ref().map(|s| s.older.as_slice()), cap);
                 }
                 // Even a superseded prompt establishes the directory for its
                 // following successful command. Do not drop queued learning.
@@ -99,20 +100,20 @@ pub fn run(
                         break;
                     }
                 }
-                if !cwd.is_absolute() || stale() {
-                    continue;
-                }
-                if project_on {
+                if project_on && cwd.is_absolute() && !stale() {
                     let project = projects.load(&cwd);
                     if publish.send(Work::Project(id, Arc::new(project))).is_err() {
                         break;
                     }
                 }
-                if git_on && !stale() {
+                if git_on && cwd.is_absolute() && !stale() {
                     let git = git::inspect(&cwd, &stale);
                     if publish.send(Work::Git(id, Arc::new(git))).is_err() {
                         break;
                     }
+                }
+                if full && !stale() && publish.send(Work::Ready(id)).is_err() {
+                    break;
                 }
             }
         }

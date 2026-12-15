@@ -23,7 +23,8 @@ def ready(child, prompt="TEST> ", settle=0.12):
 
 
 @contextmanager
-def shell(history=20, screen=6, *, state=None, personalize=False, options=None, settle=0.12):
+def shell(history=20, screen=6, *, state=None, personalize=False, options=None, settle=0.12,
+          direct=False, executable=None):
     with (tempfile.TemporaryDirectory() if state is None else nullcontext(state)) as tmp:
         root = Path(tmp)
         functions = root / "fish/functions"
@@ -51,7 +52,11 @@ def shell(history=20, screen=6, *, state=None, personalize=False, options=None, 
         if backend in ("1", "fallback"):
             key = "LLMFISH_MODEL" if backend == "1" else "LLMFISH_FALLBACK"
             env[key] = str(ROOT / ".cache/terllm-v5.gguf")
-        p = pexpect.spawn("fish", ["-c", "llmfish"], env=env, cwd=str(cwd),
+        elif backend == "compact":
+            env["LLMFISH_FALLBACK"] = "0"
+        binary = executable or ROOT / "target/release/llmfish"
+        exe, args = (str(binary), []) if direct else ("fish", ["-c", "llmfish"])
+        p = pexpect.spawn(exe, args, env=env, cwd=str(cwd),
                           encoding="utf-8", timeout=8, dimensions=(24, 100))
         p.delaybeforesend = 0
         try:
@@ -83,6 +88,58 @@ def clear(p):
 
 def quiet(p):
     assert p.expect_exact([GHOST, pexpect.TIMEOUT], timeout=0.15) == 1
+
+
+def npm_completion():
+    # A stub makes an unwanted invocation observable even if stderr is hidden.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        npm = root / "npm"
+        npm.write_text(
+            '#!/bin/sh\n'
+            'if [ "$*" = run ] && [ -f ../package.json ]; then\n'
+            '    printf "  verify:fixture\\n    echo from-parent\\n"\n'
+            '    exit 0\n'
+            'fi\n'
+            'echo "$*" >> "$HOME/calls"\n'
+            'echo "fixture npm diagnostic" >&2\n'
+        )
+        npm.chmod(0o700)
+        options = {"PATH": tmp + os.pathsep + os.environ["PATH"]}
+        calls = root / "calls"
+
+        def submit(child, expected):
+            child.send("\r")
+            child.expect_exact("fixture npm diagnostic")
+            ready(child)
+            assert calls.read_text().splitlines() == [expected]
+            calls.unlink()
+
+        with shell(state=tmp, history=0, screen=0, options=options) as child:
+            child.send("npm run \t")
+            assert child.expect_exact(["fixture npm diagnostic", pexpect.TIMEOUT], timeout=0.25) == 1
+            assert not calls.exists()
+            child.send("probe")
+            submit(child, "run probe")
+            project = root / "project"
+            (project / "package.json").write_text('{"scripts":{"verify:fixture":"echo local"}}')
+            child.send("npm run ver\t")
+            submit(child, "run verify:fixture")
+            (project / "sub").mkdir()
+            child.send("cd sub\r")
+            ready(child)
+            child.send("npm run ver\t")
+            submit(child, "run verify:fixture")
+            child.send("npm run --if-p\t")
+            submit(child, "run --if-present")
+
+        completions = root / "fish/completions"
+        completions.mkdir(exist_ok=True)
+        (completions / "npm.fish").write_text("complete -c npm -f -a custom-action\n")
+        with shell(state=tmp, history=0, screen=0, options=options) as child:
+            child.send("npm cust\t")
+            submit(child, "custom-action")
+    print("PASS  npm Tab outside projects, scripts, parent manifest, flags, user completions and Enter")
 
 
 def interactive():
@@ -137,6 +194,47 @@ def model_only():
             suggest(p, prefix, suffix)
             clear(p)
     print("PASS  model suggestions with Fish autosuggestions, history and screen disabled")
+
+
+def selective_fallback():
+    with shell(history=0, screen=0) as child:
+        suggest(child, "find . -type", " f")
+        clear(child)
+        child.send("apt-get")
+        # Earlier edits such as "ap" can legitimately show "t". Check the
+        # final prefix's rejected v5 suffix across the whole input burst.
+        match = child.expect_exact([GHOST + " update" + END, pexpect.TIMEOUT], timeout=0.5)
+        assert match == 1, "v5 extended apt-get without supporting context"
+        clear(child)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "project").mkdir()
+        (root / "project/README.md").touch()
+        (root / "fish").mkdir()
+        # The saved match is older than the regular 1,000-command window.
+        with (root / "fish/fish_history").open("w") as out:
+            out.write("- cmd: cat README.md notes.md\n  when: 1600000000\n")
+            for i in range(1200):
+                out.write(f"- cmd: echo item-{i}\n  when: {1600000001+i}\n")
+        with shell(state=tmp, history=None, screen=0) as child:
+            suggest(child, "cat README.md", " notes.md")
+            clear(child)
+    print("PASS  v5 suggestion, abstention and full history after a skipped decode")
+
+
+def default_backend():
+    # Launch the binary as autorun does, outside the checkout. No competing
+    # sources should supply the v5-only suggestion.
+    for options in ({}, {"LLMFISH_FALLBACK": "0"}):
+        with shell(history=0, screen=0, direct=True, options=options) as child:
+            suggest(child, "git st", "atus")
+            clear(child)
+            maps = Path(f"/proc/{child.pid}/maps").read_text()
+            assert ("terllm-v5.gguf" in maps) == (not options)
+            if not options:
+                suggest(child, "find . -type", " f")
+                clear(child)
+    print("PASS  v5 loaded by default and absent with LLMFISH_FALLBACK=0")
 
 
 def screen_context():
@@ -212,9 +310,14 @@ def benchmark():
 
 
 if __name__ == "__main__":
+    if os.environ.get("TEST_TERLLM") == "default":
+        default_backend()
     model_only()
     interactive()
     screen_context()
+    if os.environ.get("TEST_TERLLM") in ("fallback", "default"):
+        selective_fallback()
     if not os.environ.get("TEST_TERLLM"):
+        npm_completion()
         personalization()
     benchmark()

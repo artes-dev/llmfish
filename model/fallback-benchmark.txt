@@ -1,0 +1,145 @@
+Compact 3,091,842 bytes. v5 105,494,112 bytes. Both 108,585,954 bytes.
+v5 SHA-256 e9cf11a99695027566b38b85945d42e05917c25182ab028f0efbaa622d61df97
+Coverage, precision, full matches, remaining keys saved in %. Rust prediction times in ms.
+Latency includes abstentions unless labeled shown. Prompt prefill excluded for v5, deferred for fallback.
+                       cases shown  good wrong exact  cover   prec   full  saved   median      p95     mean
+47471 compact          1375   936   791   145   541  68.07  84.51  39.35  31.63    0.049    0.179    0.068
+47471 v5               1375  1114   731   383   594  81.02  65.62  43.20  33.83   12.621   35.292   15.126
+47471 serial           1375  1194   891   303   601  86.84  74.62  43.71  35.29    0.155   28.217    5.072
+47471 fallback         1375  1159   909   250   596  84.29  78.43  43.35  35.13    0.148   24.911    4.340
+
+94823 compact          1365   956   818   138   559  70.04  85.56  40.95  32.66    0.052    0.184    0.071
+94823 v5               1365  1130   758   372   619  82.78  67.08  45.35  33.55   12.333   35.858   15.397
+94823 serial           1365  1219   930   289   624  89.30  76.29  45.71  36.20    0.148   24.185    4.385
+94823 fallback         1365  1175   945   230   623  86.08  80.43  45.64  36.14    0.140   20.224    3.750
+
+108577 compact         1370   941   807   134   557  68.69  85.76  40.66  32.51    0.049    0.178    0.069
+108577 v5              1370  1106   744   362   608  80.73  67.27  44.38  34.24   12.486   33.287   14.985
+108577 serial          1370  1199   894   305   604  87.52  74.56  44.09  35.09    0.154   24.109    4.531
+108577 fallback        1370  1163   910   253   606  84.89  78.25  44.23  35.12    0.142   20.976    3.865
+
+2601214 compact        1370   951   810   141   540  69.42  85.17  39.42  31.17    0.051    0.184    0.070
+2601214 v5             1370  1117   740   377   595  81.53  66.25  43.43  32.87   12.393   35.418   15.132
+2601214 serial         1370  1196   904   292   590  87.30  75.59  43.07  34.42    0.149   25.456    4.734
+2601214 fallback       1370  1163   925   238   591  84.89  79.54  43.14  34.42    0.138   21.298    3.990
+
+9283471 compact        1370   962   811   151   545  70.22  84.30  39.78  32.78    0.052    0.185    0.072
+9283471 v5             1370  1121   757   364   583  81.82  67.53  42.55  32.42   12.509   37.540   15.485
+9283471 serial         1370  1218   918   300   596  88.91  75.37  43.50  35.94    0.144   24.073    4.310
+9283471 fallback       1370  1182   931   251   594  86.28  78.76  43.36  35.81    0.134   20.932    3.791
+
+Original four seeds
+pooled compact         5480  3784  3226   558  2197  69.05  85.25  40.09  31.98    0.050    0.182    0.069
+pooled v5              5480  4467  2973  1494  2416  81.51  66.55  44.09  33.61   12.481   35.098   15.160
+pooled serial          5480  4808  3619  1189  2419  87.74  75.27  44.14  35.25    0.152   25.654    4.681
+pooled fallback        5480  4660  3689   971  2416  85.04  79.16  44.09  35.20    0.142   22.232    3.987
+
+fallback compact hit   3784  3784  3226   558  2197 100.00  85.25  58.06  46.66    0.074    0.261    0.096
+serial compact miss    1696  1024   393   631   222  60.38  38.38  13.09  10.37   10.090   42.325   14.888
+fallback compact miss  1696   876   463   413   219  51.65  52.85  12.91  10.22    7.902   39.642   12.667
+fallback v5 invoked    1656   876   463   413   219  52.90  52.85  13.22  10.48    8.010   39.829   12.970
+fallback v5 shown       876   876   463   413   219 100.00  52.85  25.00  20.44   11.977   44.562   17.607
+v5 calls skipped on compact misses (incomplete / complete) 40 / 479
+serial useful additions saving at least one key, total keys saved 301 1981
+fallback useful additions saving at least one key, total keys saved 319 1951
+
+shown compact          3784  3784  3226   558  2197 100.00  85.25  58.06  46.66    0.045    0.191    0.068
+shown v5               4467  4467  2973  1494  2416 100.00  66.55  54.09  42.13   14.299   36.862   16.907
+shown serial           4808  4808  3619  1189  2419 100.00  75.27  50.31  40.56    0.122   24.906    4.033
+shown fallback         4660  4660  3689   971  2416 100.00  79.16  51.85  41.77    0.104   22.652    3.388
+
+workflow compact       2120  1718  1476   242  1032  81.04  85.91  48.68  32.41    0.030    0.217    0.070
+workflow v5            2120  1996  1611   385  1380  94.15  80.71  65.09  52.49   16.193   36.464   17.907
+workflow serial        2120  2032  1695   337  1198  95.85  83.42  56.51  40.07    0.096   36.945    5.824
+workflow fallback      2120  2031  1707   324  1196  95.80  84.05  56.42  39.98    0.096   35.565    5.633
+
+Complete lines, unwanted extensions, correct abstentions, latency median/p95 in ms
+compact 960 24 97.50% 0.009 0.108
+v5 960 42 95.62% 8.200 12.940
+serial 960 58 93.96% 19.453 39.787
+fallback 960 38 96.04% 0.205 38.596
+
+Percentage of all incomplete cases with a useful prediction by each deadline
+mode          3ms   15ms   30ms   50ms  total
+compact     58.87  58.87  58.87  58.87  58.87
+v5           5.09  26.44  49.22  54.03  54.25
+serial      58.87  61.88  64.18  65.71  66.04
+fallback    58.87  62.96  65.62  67.06  67.32
+
+407 incomplete requests answered only by the hybrid in the v5 comparison
+214 incomplete requests answered only by v5 in the hybrid comparison
+461 differences between selective fallback and v5 output on compact misses
+Fresh sample 9283471
+pooled compact         1370   962   811   151   545  70.22  84.30  39.78  32.78    0.052    0.185    0.072
+pooled v5              1370  1121   757   364   583  81.82  67.53  42.55  32.42   12.509   37.540   15.485
+pooled serial          1370  1218   918   300   596  88.91  75.37  43.50  35.94    0.144   24.073    4.310
+pooled fallback        1370  1182   931   251   594  86.28  78.76  43.36  35.81    0.134   20.932    3.791
+
+fallback compact hit    962   962   811   151   545 100.00  84.30  56.65  46.89    0.071    0.266    0.096
+serial compact miss     408   256   107   149    51  62.75  41.80  12.50  10.51   10.279   40.909   14.220
+fallback compact miss   408   220   120   100    49  53.92  54.55  12.01  10.07    8.092   38.091   12.502
+fallback v5 invoked     396   220   120   100    49  55.56  54.55  12.37  10.25    8.293   39.772   12.877
+fallback v5 shown       220   220   120   100    49 100.00  54.55  22.27  18.47   11.661   44.403   17.210
+v5 calls skipped on compact misses (incomplete / complete) 12 / 126
+serial useful additions saving at least one key, total keys saved 82 478
+fallback useful additions saving at least one key, total keys saved 84 458
+
+shown compact           962   962   811   151   545 100.00  84.30  56.65  46.89    0.044    0.190    0.070
+shown v5               1121  1121   757   364   583 100.00  67.53  52.01  39.41   14.384   39.387   17.339
+shown serial           1218  1218   918   300   596 100.00  75.37  48.93  40.40    0.123   24.176    3.852
+shown fallback         1182  1182   931   251   594 100.00  78.76  50.25  41.49    0.105   21.922    3.281
+
+workflow compact        530   437   367    70   263  82.45  83.98  49.62  31.98    0.031    0.235    0.072
+workflow v5             530   496   410    86   345  93.58  82.66  65.09  52.05   15.837   37.099   17.523
+workflow serial         530   511   417    94   301  96.42  81.60  56.79  38.87    0.088   35.633    5.258
+workflow fallback       530   510   420    90   301  96.23  82.35  56.79  38.93    0.087   32.992    5.045
+
+Complete lines, unwanted extensions, correct abstentions, latency median/p95 in ms
+compact 240 2 99.17% 0.009 0.113
+v5 240 8 96.67% 7.803 12.692
+serial 240 11 95.42% 19.296 39.221
+fallback 240 9 96.25% 0.176 38.745
+
+Percentage of all incomplete cases with a useful prediction by each deadline
+mode          3ms   15ms   30ms   50ms  total
+compact     59.20  59.20  59.20  59.20  59.20
+v5           4.96  26.93  49.12  55.11  55.26
+serial      59.20  63.28  65.33  66.50  67.01
+fallback    59.20  64.16  66.42  67.66  67.96
+
+110 incomplete requests answered only by the hybrid in the v5 comparison
+49 incomplete requests answered only by v5 in the hybrid comparison
+112 differences between selective fallback and v5 output on compact misses
+
+'git st' compact='atus' v5='atus' fallback='atus'
+'cargo bu' compact='ild' v5='ild' fallback='ild'
+'find . -type' compact='' v5=' f' fallback=' f'
+'podman ' compact='' v5='ps' fallback='ps'
+'ffmpeg ' compact='' v5='-i' fallback='-i'
+'uname ' compact='' v5='-a' fallback='-a'
+Fish PTY, warm, history and screen disabled. Times in ms.
+mode     measurement          n   median    p95
+compact  common prefix       100    1.345   2.098
+compact  matched next key    100    0.326   0.476
+compact  edit echo           100    0.335   0.394
+v5       common prefix       100   12.943  15.186
+v5       matched next key    100    0.526   0.659
+v5       v5-only prefix      100   14.589  16.950
+v5       edit echo           100    0.248   0.400
+immediate common prefix       100    4.807   6.284
+immediate matched next key    100    0.347   0.541
+immediate v5-only prefix      100   14.633  18.151
+immediate edit echo           100    0.246   0.397
+fallback common prefix       100    1.398   2.057
+fallback matched next key    100    0.326   0.481
+fallback v5-only prefix      100   12.370  15.505
+fallback edit echo           100    0.224   0.374
+previous common prefix       100    1.361   1.944
+previous matched next key    100    0.326   0.480
+previous v5-only prefix      100   13.494  16.007
+previous edit echo           100    0.242   0.390
+compact mean llmfish RSS after warm trials, excluding Fish: 19.1 MiB
+v5 mean llmfish RSS after warm trials, excluding Fish: 160.3 MiB
+immediate mean llmfish RSS after warm trials, excluding Fish: 172.2 MiB
+fallback mean llmfish RSS after warm trials, excluding Fish: 172.5 MiB
+previous mean llmfish RSS after warm trials, excluding Fish: 172.4 MiB

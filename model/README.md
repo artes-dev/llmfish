@@ -1,10 +1,12 @@
 # Compact command predictor
 
-The default llmfish build embeds sixteen inference files. Together they
-occupy 3,091,842 bytes, below the 10,000,000-byte limit. The comparison
-GGUF occupies 105,494,112 bytes. These are model bytes on disk. The default
-release executable on this machine is 4,713,640 bytes including the model.
-In-memory indexes, the Fish process and build directories are separate.
+llmfish embeds sixteen compact inference files. Together they occupy
+3,091,842 bytes, below the 10,000,000-byte compact model limit. The
+default setup also downloads a 105,494,112-byte GGUF for smart fallback.
+The combined weights occupy 108,585,954 bytes. Use `./setup.sh --compact`
+for the smaller build without llama.cpp or the GGUF download. Its release
+executable on this machine is 4,763,752 bytes including the embedded
+model. In-memory indexes, Fish and build directories are separate.
 
 | File | Purpose |
 | --- | --- |
@@ -74,6 +76,17 @@ and other context. It requires a score of at least 0.60 and a lead of
 at least 0.12 over another candidate. Otherwise the regular decoder can
 still answer. A busy history index is skipped. See the [data sources and
 limits](../README.md#context-and-privacy) for the launch settings.
+
+The [last-resort history search](../src/full_history.rs) is separate from
+the trained scorers. It runs only after all active prediction backends
+have abstained and pending context lookups have finished. The first miss
+outside the recent window can start a Fish history export on a separate
+thread. A 5 ms delay on that thread filters transient edits before a cold
+import. Fish returns NUL-delimited commands in chronological order.
+The worker filters them and builds a compressed prefix tree. Each node
+remembers its newest eligible command, so a warm lookup follows the typed
+prefix without scanning the history. An edited line or changed prompt
+invalidates late results. A numeric history limit disables this step.
 
 The optional [local preferences](../README.md#local-personalization) run
 before the shared models. They use at most 512 recent eligible observations
@@ -212,7 +225,7 @@ and its v5 supervision are unchanged.
 ### Reproduction
 
 Run the following from the checkout in a Python 3.14 virtual environment
-with the [GGUF prerequisites](../README.md#optional-terllm-backend).
+with the [GGUF prerequisites](../README.md#install-on-linux).
 The CPU trainer was tested with PyTorch 2.15.0. The first run downloads
 pinned inputs, checks their SHA-256 hashes and imports the upstream Python
 simulator. Generated commands are never executed. Start from the shipped model files because the Rust example
@@ -224,7 +237,7 @@ Allow several GB for intermediate files and additional RAM for training.
 ```sh
 python3 -m pip install -r tools/requirements.txt
 python3 -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-./setup.sh --terllm
+./setup.sh
 python3 tools/train.py
 python3 tools/fragments.py
 python3 tools/generator.py
@@ -250,18 +263,17 @@ affect predictions and fitted trees.
 ## Evaluation
 
 Use the prebuilt model files to run the comparison. Replay needs Python
-3.12 or later, PyYAML, and the [optional build prerequisites](../README.md#optional-terllm-backend).
+3.12 or later, PyYAML, and the [default build prerequisites](../README.md#install-on-linux).
 The command below also runs the real Fish integration tests, which need
-pexpect. The final setup command restores the smaller release build.
+pexpect. The last test disables v5 for that session.
 
 ```sh
-./setup.sh --terllm
+./setup.sh
 PYTHONPATH=tools python3 tests/distillation.py
 python3 tools/benchmark.py --compare --seed 47471
 TEST_TERLLM=1 python3 tests/interactive.py
-TEST_TERLLM=fallback python3 tests/interactive.py
-./setup.sh
-python3 tests/interactive.py
+TEST_TERLLM=default python3 tests/interactive.py
+TEST_TERLLM=compact python3 tests/interactive.py
 ```
 
 Use `python3 tools/benchmark.py` for compact-only replay, `--dev` for
@@ -291,10 +303,157 @@ the same sources. Syntax overlaps with training, and the simulator is
 related to terllm's own training corpus. These figures do not predict any
 particular user's acceptance rate.
 
+### Compact with terllm v5 fallback
+
+The [fallback policy](../src/fallback.rs) keeps every compact hit. On a
+miss, it checks the compact model's stop and remaining-length estimates
+before processing the v5 prompt. If the worker does call v5, it
+checks the first proposed token against compact next-character support.
+An alternative token needs at least 8% of the v5 probability mass and
+65% compact support for its first byte. A shared leading space cannot
+qualify an alternative. Both choices use the same set of v5 logits.
+
+The decoder gives more weight to v5 after a failed command or when the
+program, project marker or partial word matches local context. Otherwise
+it checks uncertain continuations against the compact model again and
+requires higher confidence to start another argument. A rejected token
+ends generation. The usual suffix safety checks and history fallback
+still apply. This uses no extra weights. Standalone v5 and teacher
+generation retain the original greedy decoder with a 35% token threshold.
+
+The [paired replay](fallback-benchmark.txt) on a Ryzen AI Max+ 395 compares
+the old serial policy (ask v5 on every compact miss) with selective
+fallback. The four original seeds cover 5,480 incomplete lines and 960
+complete lines. We examined these results during development and reserved
+seed 9283471 for a separate check after choosing thresholds. That seed
+resamples the same task families. The driver alternates engine order
+across samples. No personal history or preference data was used. To
+reproduce on Linux, run these commands from the checkout with the
+evaluation prerequisites above.
+
+```sh
+./setup.sh
+python3 tools/fallback_bench.py
+python3 tests/fallback_pty.py
+```
+
+On the original four seeds, the old serial baseline reproduced every
+suggestion and abstention from the prior run. Each row below covers
+all 5,480 incomplete commands.
+
+| Engine | Coverage | Precision | Full match | Useful | Wrong | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Compact | 69.05% | 85.25% | 40.09% | 3,226 | 558 | 0.050 ms | 0.182 ms |
+| v5 | 81.51% | 66.55% | 44.09% | 2,973 | 1,494 | 12.481 ms | 35.098 ms |
+| Serial fallback | 87.74% | 75.27% | 44.14% | 3,619 | 1,189 | 0.152 ms | 25.654 ms |
+| Selective fallback | 85.04% | 79.16% | 44.09% | 3,689 | 971 | 0.142 ms | 22.232 ms |
+
+Times cover Rust prediction calls including abstentions. Standalone v5
+prepares the base prompt outside the timed call. Both fallback policies
+defer that work until a miss. Replay excludes model loading, live context
+collection, the full-history search and terminal rendering.
+
+Selective fallback kept all 3,784 compact hits and skipped v5 on 40 of
+the 1,696 remaining requests. Most of the change comes from the text
+the decoder chooses to show after starting v5.
+
+| On compact misses | Serial | Selective |
+| --- | ---: | ---: |
+| Suggestions | 1,024 | 876 |
+| Useful prefixes | 393 | 463 |
+| Incorrect suggestions | 631 | 413 |
+| Precision | 38.38% | 52.85% |
+| Full matches | 222 | 219 |
+| Useful suggestions saving at least one key | 301 | 319 |
+| Estimated total keystrokes saved | 1,981 | 1,951 |
+| Median / p95 | 10.09 / 42.33 ms | 7.90 / 39.64 ms |
+
+A one-character match counts as useful but takes one key to accept.
+The new policy gave more correct suggestions, often shorter ones. The
+two policies saved nearly the same fraction of remaining keystrokes
+(35.25% serial, 35.20% selective). Each assumes perfect acceptance.
+Selective fallback and v5 each had 2,416 full matches. On the 2,120
+simulated workflows alone, v5 still led 65.09% to 56.42% on full matches.
+A compact partial hit can prevent v5 from offering a better answer.
+
+On the 960 already complete lines, selective fallback skipped 479 v5
+calls after compact misses. It offered 38 unwanted extensions, compared
+with 58 for serial fallback, 42 for v5 alone and 24 for compact alone.
+
+On the fresh sample of 1,370 incomplete lines, precision for the extra
+suggestions rose from 41.80% to 54.55%. Selective fallback added 120
+useful suggestions and 100 incorrect ones, compared with 107 useful and
+149 incorrect for serial fallback. Overall coverage was 86.28% selective,
+88.91% serial and 81.82% v5. Full matches numbered 594, 596 and 583
+respectively. These synthetic results measure agreement with recorded
+commands. They cannot establish how often a user would accept suggestions.
+
+#### Visible latency in Fish
+
+Fish can emit several edits for one burst of input. If v5 starts on an
+intermediate prefix, the next compact prediction can wait for the current
+decode batch. The interactive hybrid now waits 400 microseconds after
+a compact miss, checking for canceled edits before starting v5.
+`LLMFISH_FALLBACK_DELAY_US=0` restores immediate fallback. The Rust
+replay above evaluates isolated prefixes without this interactive delay.
+
+| Mode | Common prefix, median / p95 | v5-only prefix, median / p95 | New key echoed, p95 | Warm RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Compact | 1.35 / 2.10 ms | No prediction | 0.39 ms | 19.1 MiB |
+| v5 | 12.94 / 15.19 ms | 14.59 / 16.95 ms | 0.40 ms | 160.3 MiB |
+| Serial fallback with 400 µs wait | 1.36 / 1.94 ms | 13.49 / 16.01 ms | 0.39 ms | 172.4 MiB |
+| Selective fallback, immediate | 4.81 / 6.28 ms | 14.63 / 18.15 ms | 0.40 ms | 172.2 MiB |
+| Selective fallback with 400 µs wait | 1.40 / 2.06 ms | 12.37 / 15.51 ms | 0.37 ms | 172.5 MiB |
+
+The [interactive benchmark](../tests/fallback_pty.py) used Fish 4.9.3
+with a temporary home and disabled screen and history input. Each timing
+uses 100 trials over two sessions in opposite mode order. Common prefixes
+were `git st` and `cargo bu`. The other four were verified compact misses
+where both policies and v5 produced the same text. Each prefix was sent
+as a burst and measured through visible pseudo-terminal output. The echo
+test sent another character 3 ms after a miss prefix and timed that
+character appearing. RSS is the mean resident size of the llmfish process
+after the trials, including mapped model pages and excluding Fish.
+
+To include the serial policy in Fish, pass `--previous /path/to/llmfish`
+to the interactive benchmark with a saved copy of the previous v5-enabled
+build. The other modes use the current default build. These warm timings
+depend on prefix, cache reuse and CPU scheduling.
+
+### Full-history fallback timing
+
+[Fish integration tests](../tests/history_pty.py) alternate the numeric
+1,000-command limit with the default full fallback on the same 50,000
+synthetic commands. Run `python3 tests/history_pty.py` after `./setup.sh`
+and repeat with `TEST_TERLLM=compact` to disable v5. Timings in milliseconds
+measure input to visible terminal output, including any v5 work before a
+history lookup. The first lookup also includes opening and indexing the
+history. It applies only to a miss that needs that history.
+
+| Task | Trials per mode | Smart median | Smart p95 | Compact median | Compact p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First full-history lookup | 4 | 113.66 | — | 73.02 | — |
+| Warm full-history lookup | 100 | 6.11 | 7.63 | 1.28 | 4.44 |
+| Common commands, numeric limit | 200 | 1.40 | 2.10 | 1.59 | 2.49 |
+| Common commands, full fallback | 200 | 1.41 | 2.03 | 1.42 | 2.06 |
+| Matching next key, numeric limit | 200 | 0.33 | 0.50 | 0.35 | 0.56 |
+| Matching next key, full fallback | 200 | 0.33 | 0.48 | 0.33 | 0.54 |
+
+Small differences vary between runs. Another test held the export open
+until a new model suggestion appeared, then verified that the stale
+result was discarded. In three separate runs on this fixture, the
+llmfish process used an additional 6.49 MiB of resident memory after
+indexing (median change in Linux `smaps_rollup` RSS). This excludes the
+Fish processes. Memory cost depends on command length and shared prefixes.
+
+The accuracy replays below measure the predictor with supplied context.
+They do not load live history or measure the new fallback's accuracy.
+
 ### Additional context evaluation
 
 Run `python3 tools/source_bench.py` for the [paired report](source-benchmark.txt)
-and `python3 tests/context_pty.py` after `./setup.sh` for interactive tests.
+and `TEST_TERLLM=compact python3 tests/context_pty.py` after `./setup.sh`
+for compact-only interactive tests.
 The replay compares the same compact model with and without the additional
 evidence. Both receive the original recent history, visible text and file
 listing. The baseline workflow profile uses one predecessor. No target
@@ -364,8 +523,8 @@ These timings do not bound startup or latency on another system.
 
 ### Earlier comparison with terllm v5
 
-The following results and Fish timings predate the additional context
-sources. The compact accuracy counts were rechecked above.
+The following results and Fish timings predate smart fallback and the
+additional context sources. The compact accuracy counts were rechecked above.
 
 Release build on a Ryzen AI Max+ 395, Linux x86-64, Fish 4.9.3. The
 first table pools 4,110 incomplete commands from seeds
@@ -422,7 +581,7 @@ The v5-only path prepares context at the prompt. Fallback defers this work
 until a miss. The engines offer suggestions on different subsets. Replay
 was restricted to six CPU cores. Some runs overlapped other checks.
 The contextual search increases CPU time over the previous compact model.
-The optional fallback requires both models and exceeds the 10 MB limit.
+Fallback uses both models and exceeds the 10 MB compact model limit.
 
 ### Fish latency
 
@@ -462,4 +621,4 @@ No accuracy benefit from personalization is assumed.
   beginning with the sheet name and excluding shell operators and placeholders.
 - [terllm v5 Q4_K_M](https://huggingface.co/partum/terllm/tree/d80936a6cea7539fe6915b6e8ff30b8a07c0756c/v5)
   from partum supplies predictions for training, the reference backend and
-  optional fallback. The compact model contains no GGUF weights.
+  smart fallback. The compact model contains no GGUF weights.

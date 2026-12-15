@@ -1,4 +1,4 @@
-"""Smoke tests for the optional trainer after ./setup.sh --terllm."""
+"""Smoke tests for the optional trainer after ./setup.sh."""
 
 import json
 import subprocess
@@ -9,9 +9,45 @@ from unittest.mock import patch
 
 import teacher
 import train
+from benchmark import replay
 
 
 class Distillation(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        teacher.verify()
+        subprocess.run(
+            [
+                "cargo",
+                "build",
+                "--locked",
+                "--release",
+                "--features",
+                "terllm",
+                "--example",
+                "replay",
+            ],
+            cwd=teacher.ROOT,
+            check=True,
+        )
+
+    def test_fallback_uses_v5_selectively_and_keeps_compact_hits(self):
+        cases = [
+            dict(line="git st"),
+            dict(line="echo useful", history=["echo useful marker"]),
+            dict(line="cat README.md", files=["README.md"]),
+            dict(line="echo --password private"),
+            dict(line="podman "),
+            dict(line="apt-get"),
+        ]
+        compact = [answer[0] for _, answer in replay(cases, "compact")]
+        serial = [answer[0] for _, answer in replay(cases, "serial")]
+        gated = [(s, invoked) for _, (s, _, invoked) in replay(cases, "fallback-stats")]
+        self.assertEqual(compact, ["atus", " marker", "", "", "", ""])
+        self.assertEqual(gated[:4], [(s, False) for s in compact[:4]])
+        self.assertEqual(serial[4:], ["ps", " update"])
+        self.assertEqual(gated[4:], [("ps", True), ("", True)])
+
     def test_rejects_other_weights(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / teacher.WEIGHTS.name
@@ -36,21 +72,6 @@ class Distillation(unittest.TestCase):
         self.assertGreater(sum(p > 0 for p in status), 1)
 
     def test_hard_example_trace_has_a_row_for_each_prefix_and_stop(self):
-        teacher.verify()
-        subprocess.run(
-            [
-                "cargo",
-                "build",
-                "--locked",
-                "--release",
-                "--features",
-                "terllm",
-                "--example",
-                "replay",
-            ],
-            cwd=teacher.ROOT,
-            check=True,
-        )
         lines = ["git status", "git stash", "git status"]
         data = subprocess.run(
             [teacher.ROOT / "target/release/examples/replay", "--trace", teacher.WEIGHTS],

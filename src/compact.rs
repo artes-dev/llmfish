@@ -62,7 +62,7 @@ fn compatible(command: &str, name: &str) -> bool {
     }
 }
 
-fn project(command: &str, ctx: &Context) -> bool {
+pub(crate) fn project(command: &str, ctx: &Context) -> bool {
     let marker = match command {
         "cargo" => "Cargo.toml",
         "npm" | "yarn" | "pnpm" => "package.json",

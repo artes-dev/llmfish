@@ -68,10 +68,14 @@ def context():
         with shell(state=tmp, history=None, screen=0) as child:
             suggest(child, "echo deep-", "quartz")
             clear(child)
+            # A regular prediction takes priority even if a deeper match exists.
             absent(child, "echo kyanite-", "archive")
             child.send("set -g fish_history llmfish_empty_fixture\r")
             ready(child)
             absent(child, "echo deep-", "quartz")
+            absent(child, "echo kyanite-", "archive")
+        with shell(state=tmp, history=1000, screen=0) as child:
+            absent(child, "echo kyanite-", "archive")
         with shell(state=tmp, history=10000, screen=0) as child:
             for line, suffix in [
                 ("echo kyanite-", "archive"),

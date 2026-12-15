@@ -17,4 +17,5 @@ signal-hook = "0.4.6"
 serde_json = "1"
 
 [features]
+default = ["terllm"]
 terllm = ["dep:llama-cpp-2"]
