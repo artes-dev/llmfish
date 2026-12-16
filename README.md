@@ -1,21 +1,14 @@
 # llmfish
 
-An opt-in Fish plugin for local, inline command suggestions. Run `llmfish` in
-Fish, type `git sta`, and look for a gray `tus`. Press **Right** or **Ctrl+F**
-to insert the displayed text. **Enter** runs only what's in the editor.
-Keep typing to ignore the suggestion. If you start `llmfish` manually,
-type `exit` to return to the parent Fish.
+Local, CPU-only inline command suggestions for Fish.
+
+Run `llmfish` in Fish and type as usual. Typing `git sta` shows `tus` in gray after the cursor. Press **Right** or **Ctrl+F** to insert the suggestion, keep typing to ignore it, or press **Enter** to run only what is already in the prompt. Type `exit` to return to the parent Fish shell.
+
+Most keystrokes are answered in ~1.4 ms by a 3 MB embedded predictor that uses command syntax along with your Fish history, directory listing, project manifests, and Git state. When it has no confident suggestion, llmfish selectively falls back to a local 105 MB [terllm v5](https://huggingface.co/partum/terllm/tree/d80936a6cea7539fe6915b6e8ff30b8a07c0756c/v5) model via llama.cpp, and finally to a full-history prefix search. Once built, inference needs no server, GPU, Python, or network connection.
 
 ## Install on Linux
 
-**Smart fallback is on by default.** The embedded 3.09 MB predictor
-answers first. On a miss, llmfish decides whether to ask the local
-terllm v5 model. Both models run on your CPU. Inference needs no server,
-GPU, Python or network connection.
-
-Install Fish, Bash, a recent stable Rust toolchain with Cargo, a linker,
-CMake, a C++ compiler, Clang with libclang, curl and GNU coreutils.
-Tested on x86-64 Linux with Fish 4.9.3.
+Tested on x86-64 Linux with Fish 4.9.3. The default build requires Fish, Bash, a recent stable Rust toolchain with Cargo, a linker, CMake, a C++ compiler, Clang with `libclang`, `curl`, and GNU coreutils.
 
 ```sh
 git clone https://github.com/artes-dev/llmfish.git
@@ -23,35 +16,32 @@ cd llmfish
 ./setup.sh --install
 ```
 
-The first build fetches Rust dependencies and downloads the pinned
-105 MB [terllm v5 Q4_K_M](https://huggingface.co/partum/terllm/tree/d80936a6cea7539fe6915b6e8ff30b8a07c0756c/v5)
-weights. Setup checks the SHA-256 digest and reuses a valid file
-at `.cache/terllm-v5.gguf`. It compiles the release binary and symlinks
-one autoload function into the Fish configuration directory. It leaves
-`config.fish` alone and refuses to replace an unrelated function.
+The first run downloads the pinned 105 MB [terllm v5 Q4_K_M](https://huggingface.co/partum/terllm/tree/d80936a6cea7539fe6915b6e8ff30b8a07c0756c/v5) weights to `.cache/terllm-v5.gguf` (verified by SHA-256 and reused on later runs), builds the release binary, and symlinks `functions/llmfish.fish` into your Fish functions directory. It leaves `config.fish` untouched and refuses to overwrite an unrelated function. Keep the checkout at its installed path.
 
-**Upgrading an existing install?** Run `./setup.sh --install` from the
-updated checkout and open a new terminal. The standard autorun snippet
-below picks up smart fallback automatically. Keep the checkout at its
-installed path.
+### Compact-only install
 
-**For a compact-only install**, run `./setup.sh --compact --install`.
-This skips llama.cpp and the GGUF download. It requires only Fish,
-Bash, Rust with Cargo and a linker. For a single compact-only session
-with the standard build, run `LLMFISH_FALLBACK=0 llmfish` from Fish.
+To skip llama.cpp and the 105 MB GGUF download:
 
-To try without installing the function, run `./setup.sh` and then
-`./target/release/llmfish`. Run `llmfish --version` to check the installed
-build. To uninstall, run `./setup.sh --uninstall` from this checkout and
-restart Fish. This removes only this checkout’s symlink. Compiled files
-stay under `target/` and the downloaded weights stay in `.cache/`.
+```sh
+./setup.sh --compact --install
+```
 
-## Start automatically in Fish
+This build only needs Fish, Bash, Rust with Cargo, and a linker. On a standard build, you can also run a single compact-only session with `LLMFISH_FALLBACK=0 llmfish`.
 
-By default, `./setup.sh --install` makes the `llmfish` command available.
-To start it automatically in new interactive terminals, paste this block
-into Fish after setup. If you cloned the repository somewhere other than
-`~/llmfish`, adjust the `bin` path first.
+### Trying, upgrading, and uninstalling
+
+- Try without installing the Fish function: run `./setup.sh` and launch `./target/release/llmfish`.
+- Check the installed build: `llmfish --version`.
+- Upgrade: pull the latest changes, run `./setup.sh --install`, and open a new terminal. The earlier `./setup.sh --terllm` flag still works as an alias for the default build.
+- Uninstall: run `./setup.sh --uninstall` from the checkout and restart Fish. This removes only this checkout's symlink and leaves `target/` and `.cache/` in place.
+
+## Usage
+
+Run `llmfish` inside any directory. In a project with `package.json`, `Cargo.toml`, or a `Makefile`, typing `npm run ...` or `cargo ...` draws from local scripts, features, and dependencies. Inside a Git repository, commands like `git switch ...` pick up recent local branches and modified tracked files.
+
+### Auto-start in Fish
+
+By default, `./setup.sh --install` only makes the `llmfish` command available. To start it automatically in new interactive terminals, create a `conf.d` file (adjust `bin` if you cloned somewhere other than `~/llmfish`):
 
 ```fish
 mkdir -p "$__fish_config_dir/conf.d"
@@ -64,271 +54,134 @@ if status is-interactive; and isatty stdin; and isatty stdout
 end' >? "$__fish_config_dir/conf.d/llmfish-autorun.fish"
 ```
 
-Open a new terminal and run `echo $LLMFISH_ACTIVE`. It should print `1`.
-The startup file skips private sessions, noninteractive scripts and shells
-already running inside llmfish. If the binary is missing, Fish starts
-normally. With autorun, `exec` replaces the initial Fish process, so one
-`exit` ends the session.
+Open a new terminal and run `echo $LLMFISH_ACTIVE`; it should print `1`. The startup snippet skips private sessions, non-interactive shells, shells already inside llmfish, and missing binaries. Because it uses `exec`, a single `exit` closes the terminal.
 
-To disable autorun, run this in Fish and open a new terminal. Do this
-before uninstalling because `./setup.sh --uninstall` leaves the startup
-file in place.
+To force compact-only mode with autorun, add `set -gx LLMFISH_FALLBACK 0` right before `exec "$bin"`.
+
+To disable autorun, rename the file and open a new terminal (do this before uninstalling, since `./setup.sh --uninstall` does not touch `conf.d`):
 
 ```fish
 mv -i "$__fish_config_dir/conf.d/llmfish-autorun.fish"{,.disabled}
 ```
 
-## Try it in a project
+### Model modes
 
-Run `llmfish` in a project directory. If `package.json` defines a script
-called `verify:quartz`, typing `npm run veri` can suggest `fy:quartz`.
-In a Git repository, try `git switch fea` if a branch starts with `fea`.
-Press **Right** to accept a suggestion and review the command before
-pressing **Enter**.
+From a normal Fish shell, you can pick the backend at launch:
 
-To try the predictor without optional context, exit that session and run
-the following from ordinary Fish.
+```fish
+llmfish                                                     # smart fallback (default)
+LLMFISH_FALLBACK=0 llmfish                                  # compact predictor only
+LLMFISH_MODEL="$HOME/llmfish/.cache/terllm-v5.gguf" llmfish # terllm v5 only
+LLMFISH_FALLBACK=/path/to/model.gguf llmfish                # custom fallback weights
+```
+
+In the default smart-fallback mode, the compact predictor runs first. On a miss, llmfish waits 0.4 ms for another edit so rapid input can cancel stale work, checks whether the line already looks finished, and only then queries `terllm v5`. It compares v5's proposed text against the compact model's next-character probabilities and local context, keeping likely word completions while stopping before guessed arguments.
+
+The default build locates `.cache/terllm-v5.gguf` relative to the release binary, so you can launch it from any directory. If the file is missing or fails to load, llmfish falls back to compact-only predictions (run `./setup.sh` to restore the verified weights; older `.cache/terllm.gguf` files are ignored). Explicit GGUF paths require the standard build, and setting both `LLMFISH_MODEL` and `LLMFISH_FALLBACK` is an error.
+
+## Configuration
+
+| Variable | Default | What it controls |
+| --- | --- | --- |
+| `LLMFISH_FALLBACK` | Smart v5 | Set to `0` for compact-only mode, or to a `.gguf` path to override the fallback weights. |
+| `LLMFISH_MODEL` | Unset | Path to a `.gguf` model to run standalone. Leave `LLMFISH_FALLBACK` unset when using this. |
+| `LLMFISH_FALLBACK_DELAY_US` | `400` | Microseconds to wait for another edit before starting v5 on a miss (`0` to `10000`). |
+| `LLMFISH_HISTORY` | `all` | `all` enables full-history fallback on misses. A number (`0` to `10000`) caps history and disables full search; `20` uses recent history only; `0` disables history and personalization. |
+| `LLMFISH_SCREEN_LINES` | `6` | Visible terminal rows above the prompt to inspect (`0` to `6`). Screen text can still include earlier commands when history is off. |
+| `LLMFISH_PROJECT` | `1` | Set to `0` to skip reading project manifests. |
+| `LLMFISH_GIT` | `1` | Set to `0` to skip local Git queries. |
+| `LLMFISH_PATHS` | `1` | Set to `0` to skip lazy subdirectory lookups (the current directory listing is still used). |
+| `LLMFISH_PERSONALIZE` | `0` | Set to `1` to learn successful commands on disk (see [Local personalization](#local-personalization)). |
+
+Standalone GGUF sessions (`LLMFISH_MODEL`) use at most 20 recent commands and skip project manifests, Git, nested path lookups, and personalization. Full-history fallback still applies after a miss.
+
+To try bare model predictions without optional context, launch from Fish with:
 
 ```fish
 LLMFISH_HISTORY=0 LLMFISH_SCREEN_LINES=0 LLMFISH_PROJECT=0 LLMFISH_GIT=0 LLMFISH_PATHS=0 llmfish
 ```
 
-Inside that session, `echo $fish_autosuggestion_enabled` should print `0`.
-Type `cargo bu` and pause. A gray `ild` is a model prediction. The exact
-suggestion can vary with directory contents. Use `exit` before starting
-another session.
+Inside a session, `echo $fish_autosuggestion_enabled` prints `0` because Fish's built-in autosuggestions are turned off while llmfish is active.
 
 ## Context and privacy
 
-After setup, inference runs entirely in the local process. The plugin sends
-no prompts over the network. By default it saves no commands. It uses a
-private directory containing two named pipes, removed on normal exit.
-Fish's own history settings still apply.
+After setup, inference runs strictly in the local process with no network calls. By default, llmfish saves no commands to disk; it only creates a private temporary directory (`0700`) with two named pipes that is removed on normal exit. Fish's own history settings still apply, and llmfish refuses to start in private mode (`fish --private`).
 
-* Fish reports the single-line buffer at the end of a line, starting at two
-  characters and capped at 240 bytes. The plugin skips leading-space input,
-  search, the pager, and input during commands such as `read -s`. The launcher
-  refuses private Fish sessions.
-* The compact predictor uses up to **1,000 Fish history entries** for
-  normal predictions by default. The newest 20 supply recent context,
-  limited to 160 bytes each. If the predictor has no suggestion, a
-  [full-history fallback](#full-history-fallback) can find older commands.
-* Up to six recent visible terminal rows (240 bytes total) can supply
-  diagnostic filenames, service names, container names and pod names.
-  These rows can include earlier commands, prompts and output. Only the
-  current session's visible screen is used. The relay tracks cells in
-  memory for display even with screen suggestions off.
-* The working directory, exit status and non-hidden names from up to 128
-  directory entries are available at each prompt. For a relative path
-  such as `cat src/ui/co`, a background worker can list that subdirectory
-  on demand. It checks up to six levels and 256 entries per directory,
-  at most eight directories per prompt, skipping hidden paths and symlinks.
-* **Project context reads file contents.** The collector checks
-  `package.json`, `Cargo.toml`, `pyproject.toml`, `requirements.txt`,
-  `Makefile` and `go.mod` in the current directory. It only reads regular
-  files up to 256 KiB each. It extracts names such as scripts, features,
-  targets and dependencies. It never runs the scripts.
-* In Git repositories, the collector can invoke `/usr/bin/git` locally
-  to identify the current branch, up to 48 recent local branches and
-  potentially modified tracked files. It compares index metadata with
-  file sizes and timestamps for up to 512 paths. These hints can miss
-  changes or show files whose contents are unchanged. Each Git query
-  has an 80 ms budget and a 512 KiB output cap.
-* Common credential markers and model delimiters are filtered. This is
-  best effort. Secrets visible on screen, in history or in project data
-  may still reach the local process. Exit before sensitive work.
+Common credential markers and model delimiters are filtered out, but this is best-effort. Secrets visible on screen, in history, or in project files can still reach the local process, so exit llmfish before sensitive work.
+
+| Source | What llmfish reads |
+| --- | --- |
+| Command buffer | Single-line buffer when the cursor is at the end of the line (2 to 240 bytes). Skips leading-space input, search mode, the completion pager, and input during commands like `read -s`. |
+| Fish history | Up to 1,000 entries by default (the newest 20, capped at 160 bytes each, supply recent context). Older entries are searched only via [full-history fallback](#full-history-fallback). |
+| Visible screen | Up to 6 visible rows above the prompt (240 bytes total) from the current session for filenames, service names, containers, and pods. The relay still tracks screen cells for rendering when `LLMFISH_SCREEN_LINES=0`. |
+| Files and paths | Working directory, last exit status, and up to 128 non-hidden entries in the current directory. For relative paths like `cat src/ui/co`, a background worker lists that subdirectory on demand (up to 6 levels, 256 entries per directory, 8 directories per prompt, skipping hidden paths and symlinks). |
+| Project manifests | Regular files up to 256 KiB in the current directory (`package.json`, `Cargo.toml`, `pyproject.toml`, `requirements.txt`, `Makefile`, `go.mod`) to extract scripts, features, targets, and dependency names. Scripts are never executed. |
+| Git state | Runs `/usr/bin/git` locally (80 ms timeout, 512 KiB output cap) for the current branch, up to 48 recent local branches, and best-effort dirty hints for up to 512 tracked paths by comparing index metadata against file sizes and timestamps. |
 
 ### Full-history fallback
 
-With `LLMFISH_HISTORY` unset or set to `all`, llmfish can suggest the most
-recent eligible command that starts with your exact, case-sensitive input.
-It tries this only when the enabled models and context sources have no
-suggestion. It never replaces a model prediction with an older command.
+When `LLMFISH_HISTORY` is unset or `all`, llmfish can suggest the most recent eligible command from your saved Fish history that starts with your exact, case-sensitive input. It only runs when the enabled models and context sources have no suggestion, and it never replaces a model prediction with an older command.
 
-On the first miss that needs older entries, a separate worker asks Fish
-to read the active saved history with `--no-config`. It builds an in-memory
-prefix index and updates it with recent commands from this session.
-Typing and model predictions continue during the import. The first
-history suggestion can take longer, and memory use grows with the number
-of eligible commands. Changing or clearing history resets the index.
-Use `history merge` to pick up changes from another Fish session.
+On the first miss that needs older entries, a separate worker reads the active saved history via `fish --no-config`, builds an in-memory prefix index, and updates it with commands from the current session. Typing and model predictions continue while it loads, though that first history lookup takes longer and memory grows with the number of eligible commands. Deleting or clearing history resets the index, `history merge` picks up commands from other Fish sessions, and the index is discarded on exit.
 
-The fallback considers the full saved history without a command-count
-limit. It filters out multiline commands, shell operators, common
-credential markers and other risky text. Only plain ASCII commands up to
-120 bytes qualify. The index is discarded on exit. To keep the normal
-1,000-entry window without the full search, run `LLMFISH_HISTORY=1000 llmfish`.
+The search has no entry-count limit, but it restricts matches to plain ASCII single-line commands up to 120 bytes and filters out shell operators and common credential markers. To keep the default 1,000-entry window without full-history search, run `LLMFISH_HISTORY=1000 llmfish`.
 
-### Launch settings
+### Local personalization
 
-| Setting | Default | What it controls |
-| --- | ---: | --- |
-| `LLMFISH_FALLBACK` | Smart v5 | Use `0` for compact only or a GGUF path to override the fallback weights. |
-| `LLMFISH_MODEL` | Unset | A GGUF path selects that model alone. Leave `LLMFISH_FALLBACK` unset when using this. |
-| `LLMFISH_FALLBACK_DELAY_US` | `400` | Wait up to this many microseconds for another edit before starting v5. Range 0–10,000. |
-| `LLMFISH_HISTORY` | `all` | A numeric limit from `0` to `10000` disables full-history fallback. Use `20` for recent history alone or `0` to disable history and personalization. |
-| `LLMFISH_SCREEN_LINES` | `6` | Visible terminal rows to use, from 0 to 6. Screen text can include previous commands even when history is off. |
-| `LLMFISH_PROJECT` | `1` | Set to `0` to skip reading project files. |
-| `LLMFISH_GIT` | `1` | Set to `0` to skip Git queries. |
-| `LLMFISH_PATHS` | `1` | Set to `0` to skip nested lookups. The current directory listing remains available. |
-| `LLMFISH_PERSONALIZE` | `0` | Set to `1` to [learn successful commands on disk](#local-personalization). |
-
-GGUF-only sessions use at most 20 recent commands for prediction and skip
-project, Git, personalization and nested lookups. The same full-history
-fallback applies after a GGUF miss.
-
-## Local personalization
-
-Personalization is off by default. To opt in for a compact or fallback
-session, start it from Fish with the following setting.
+Personalization is off by default. To opt in for a compact or smart-fallback session:
 
 ```fish
 LLMFISH_PERSONALIZE=1 llmfish
 ```
 
-After two successful uses of the same command in one working directory,
-the predictor can favor it, including its flags and arguments. Frequency,
-recency and the preceding two commands determine which match wins. Only commands
-observed during opted-in sessions count. The shared model stays unchanged.
+After two successful runs of the same command in one working directory during opted-in sessions, llmfish can favor it, including its flags and arguments. Matches are ranked by frequency, recency, and the two preceding commands; the shared models stay unchanged.
 
-**Opting in stores command text on disk.** The worker keeps up to 512
-observations across directories in `$XDG_STATE_HOME/llmfish/preferences`
-(default `~/.local/state/llmfish/preferences`). The file has mode 0600 in a
-0700 directory. The directory and up to two preceding commands are
-represented by hashes. The completed command and arguments are plain text. The worker
-excludes failed commands, leading spaces, commands outside Fish history,
-shell operators and common credential markers. Filters can miss secrets.
-Use `LLMFISH_HISTORY=0` to disable both reading and learning preferences.
+Opting in stores up to 512 observations across directories in `$XDG_STATE_HOME/llmfish/preferences` (default `~/.local/state/llmfish/preferences`), written with mode `0600` inside a `0700` directory. The directory and up to two preceding commands are hashed, while the completed command and arguments are stored in plain text. Failed commands, leading spaces, commands outside Fish history, shell operators, and common credential markers are excluded, though filters can still miss secrets.
 
-Exit opted-in sessions and run `llmfish --forget` in the parent shell to
-erase the preference file. This leaves Fish history unchanged. Starting
-without `LLMFISH_PERSONALIZE=1` leaves the saved file unused.
+Use `LLMFISH_HISTORY=0` to disable both reading and learning preferences. Starting without `LLMFISH_PERSONALIZE=1` leaves the file unused. To erase saved preferences without touching Fish history, exit opted-in sessions and run `llmfish --forget`.
 
 ## How it works
 
-The Fish function starts a child Fish in a pseudo-terminal. The child loads
-`integration.fish`, embedded at build time. Its editing bindings report the
-actual command buffer to a Rust relay. The relay uses a VT screen model to
-draw the suggestion outside the editable buffer and checks the prefix again
-on acceptance. Only printable ASCII suffixes that fit the row are shown.
-Suggestions containing control characters, command separators, redirections
-or substitutions are rejected. Review the resulting command before running it.
+`llmfish` spawns a child Fish process in a pseudo-terminal and loads an embedded `integration.fish`. Editing bindings report the live command buffer over named pipes to a Rust relay, which tracks the terminal with `vt100` to draw ghost text only over empty cells on the current row. Before inserting a suggestion, the relay re-verifies the prefix; typing a character that matches the displayed text reuses the visible remainder without re-running inference. Only printable ASCII suffixes that fit the row are shown, and suggestions containing control characters, command separators, redirections, or substitutions are rejected.
 
-A background worker prepares snapshots of the directory, older history,
-project metadata, Git state and optional preferences. The predictor
-uses the context already in memory and can refine a suggestion when new
-information arrives. A change of prompt or edit invalidates late results.
-The first Fish prompt includes the initial history transfer.
+A background collector thread gathers directory listings, older history, project manifests, Git state, and optional preferences so disk I/O and subprocesses never block keystrokes. Late snapshots can refine the current suggestion and are dropped as soon as you edit or change prompts. The first prompt includes the initial history transfer.
 
-The predictor combines known command syntax with a contextual character model
-trained using terllm v5. The model looks at recent commands, the current
-directory, filenames, visible words and the last exit status. It can
-suggest several words in one pass. For example, after `mkdir shelf` and
-`pwd`, with `calculator.md` and `shelf/` in the directory, typing `cp cal`
-can suggest `culator.md shelf/`.
+The embedded compact predictor combines a syntax index with a contextual character model trained using `terllm v5`. Its decoder keeps up to three continuations at each step, copies whole operands or relative paths from context, and can complete several words in one pass (for instance, after `mkdir shelf` and `pwd` in a directory with `calculator.md`, `cp cal` can suggest `culator.md shelf/`). A learned scorer weighs full completion, keystrokes saved, and the cost of extending an already finished command, either trimming the result or staying silent.
 
-The decoder keeps up to three continuations at each step. It can copy a
-whole argument from context, including a relative path assembled from
-a recent directory listing. A learned scorer weighs full completion,
-typing saved and the cost of extending a finished command. It may return
-a shorter suggestion or stay quiet. The worker cancels stale searches and
-reuses the visible remainder when you type a matching character.
+When smart fallback calls `terllm v5`, it runs a quantized SmolLM2-135M fine-tune with a cached prompt prefix (up to 6 history entries / 280 bytes, 2 history matches, a short directory listing, and 8 matching names) and generates up to 24 tokens. Standalone v5 prepares that context on every prompt; smart fallback defers it until a compact miss.
 
-This model specializes in the inline Fish interface. It can generate new
-combinations of familiar syntax and names, but has limited ability to invent
-novel operands, infer unseen command sequences or finish free-form text.
-It can guess wrong, stop partway or offer nothing. See the
-[model notes and paired benchmarks](model/README.md) for the tradeoff
-between precision and coverage.
+### Fish integration and caveats
 
-Inside this session, the plugin disables native autosuggestions and leaves
-Tab completion to Fish. For Fish 4.9's bundled `npm run` completion, llmfish
-skips the script lookup when neither the current directory nor a parent
-contains `package.json`. User and vendor completions take precedence.
-User bindings can prevent particular keys
-from triggering suggestions. The default Fish bindings are the primary tested
-configuration. Wrapped input, some prompt themes, or unusual terminal escape
-sequences can suppress or disturb the overlay. Each session has its own
-working directory and shell state, so changes such as `cd` stay in that session.
+- Inside a session, Fish's built-in autosuggestions are disabled while Tab completion stays with Fish. For Fish 4.9's bundled `npm run` completion, llmfish skips the script lookup when neither the current directory nor any parent contains `package.json` (user and vendor completions still take precedence).
+- Default Fish key bindings are the primary tested setup; custom bindings can shadow suggestion triggers.
+- Wrapped lines, right prompts, some prompt themes, and unusual terminal escape sequences can suppress or disturb the overlay.
+- Because `llmfish` runs a child Fish process, shell state changes like `cd` stay scoped to that session.
+- The compact model handles familiar CLI syntax and local names well, but has limited ability to invent novel operands or finish free-form text. See [model/README.md](model/README.md) for architecture notes, training details, and limitations.
 
 ## Performance
 
-With smart fallback enabled, common suggestions appeared in **1.40 ms
-median and 2.06 ms p95** in a local Fish test. Four prefixes that needed
-v5 took 12.37 ms median and 15.51 ms p95. The warmed llmfish process
-used about 172 MiB with both models resident and 19 MiB with compact
-alone. See the [paired benchmark](model/README.md#compact-with-terllm-v5-fallback)
-for the test conditions.
+Measured on x86-64 Linux with Fish 4.9.3 (interactive timings exclude monitor refresh; warm RSS covers the `llmfish` process excluding Fish):
 
-In a compact-only Fish test with 10,000 synthetic history entries, suggestions
-using older history, project scripts, Git branches or nested paths took
-**1.38 ms median and 2.02 ms p95** across 100 warm trials. Indexing the
-default 1,000 entries added about 4 ms to the first prompt compared with
-the 20-entry setting.
+| Mode | Common prefix (median / p95) | v5-only prefix (median / p95) | Warm RSS | Weights |
+| --- | ---: | ---: | ---: | ---: |
+| Smart fallback (default) | 1.40 / 2.06 ms | 12.37 / 15.51 ms | ~172 MiB | 108.6 MB |
+| Compact only | 1.35 / 2.10 ms | - | ~19 MiB | 3.1 MB |
+| terllm v5 only | 12.94 / 15.19 ms | 14.59 / 16.95 ms | ~160 MiB | 105.5 MB |
 
-In a [test with 50,000 commands](model/README.md#full-history-fallback-timing),
-the first suggestion from full history took 114 ms median with smart
-fallback. Subsequent matches took 6.11 ms median, including time spent
-checking v5. With v5 disabled they took 1.28 ms. History indexing runs
-in the background and used about 6.5 MiB of additional resident memory
-on this fixture.
+- With 10,000 synthetic history entries plus project scripts, Git branches, and nested paths, compact suggestions took 1.38 ms median / 2.02 ms p95 across 100 warm trials. Indexing the default 1,000-entry window added ~4 ms to the first prompt compared with 20 entries.
+- On a 50,000-command [full-history fixture](model/README.md#full-history-fallback-timing), the first fallback lookup took 114 ms median with smart fallback (~6.5 MiB extra RSS for the background index). Warm lookups took 6.11 ms median with smart fallback (including the v5 check) and 1.28 ms compact-only.
 
-The six sources improved full matches from 60 to 840 on 1,200 synthetic
-cases designed to exercise them. On the broader 4,110-command replay,
-the compact model still offered suggestions on 68.9% of prefixes and
-completed 40.3% of commands exactly. These tests do not measure real
-user acceptance. See the [evaluation and limitations](model/README.md#additional-context-evaluation)
-and [per-source results](model/source-benchmark.txt).
+On a [paired replay](model/README.md#compact-with-terllm-v5-fallback) of 5,480 incomplete commands:
 
-## Smart fallback and model selection
+| Mode | Coverage | Precision | Exact full match |
+| --- | ---: | ---: | ---: |
+| Compact only | 69.1% | 85.3% | 40.1% |
+| terllm v5 only | 81.5% | 66.6% | 44.1% |
+| Smart fallback | 85.0% | 79.2% | 44.1% |
 
-If the compact predictor abstains, llmfish checks whether the line looks
-complete before calling v5. It compares v5's proposed text with the
-compact model's next-character probabilities and the current context.
-It can keep a likely word completion and stop before a guessed argument.
+On compact misses, smart fallback reached 52.9% precision versus 38.4% when calling v5 on every miss. Across 1,200 synthetic probes targeting the six context sources, exact matches rose from 60 to 840 (with 68.9% coverage and 40.3% exact matches on the broader 4,110-command compact replay). Offline replays don't measure real user acceptance; see [evaluation and limitations](model/README.md#additional-context-evaluation) and [per-source results](model/source-benchmark.txt) for full numbers and test conditions.
 
-The default build locates `.cache/terllm-v5.gguf` relative to the release
-binary, so you can launch from any directory. If the file is missing
-or fails to load, llmfish uses compact predictions. Run `./setup.sh` to
-restore the verified weights. The older `.cache/terllm.gguf` is ignored.
-The previous `./setup.sh --terllm` command remains supported.
-
-From ordinary Fish, choose one of these launch modes. The path examples
-assume the checkout is in `~/llmfish`.
-
-```fish
-llmfish
-LLMFISH_FALLBACK=0 llmfish
-LLMFISH_MODEL="$HOME/llmfish/.cache/terllm-v5.gguf" llmfish
-```
-
-These start smart fallback, compact only and v5 only, respectively.
-To use other fallback weights, set `LLMFISH_FALLBACK` to their GGUF path.
-To disable v5 for autorun, add `set -gx LLMFISH_FALLBACK 0` just before
-`exec "$bin"` in `conf.d/llmfish-autorun.fish`. Remove the setting to
-restore the default. Explicit GGUF paths require the standard build.
-
-In a [paired benchmark](model/README.md#compact-with-terllm-v5-fallback)
-on 5,480 incomplete commands, selective fallback offered a suggestion
-85.0% of the time, compared with 81.5% for v5 and 69.1% for compact
-alone. Selective fallback and v5 each completed 44.1% of lines exactly.
-Among suggestions added after a compact miss, precision rose from 38.4%
-to 52.9% compared with asking v5 on every miss. Both models together
-require 108.59 MB of weights.
-
-The prediction worker waits 0.4 ms for another edit before invoking
-v5. This avoids starting expensive work on intermediate input during
-a burst. Set `LLMFISH_FALLBACK_DELAY_US=0` to start immediately. Values up to 10,000 microseconds are supported.
-If this process leaves no suggestion, the usual full-history fallback
-still applies, including when the worker skipped v5.
-
-The v5 backend keeps a quantized SmolLM2-135M fine-tune resident,
-reuses a shared token prefix and generates up to 24 tokens. Standalone
-v5 prepares context at the prompt. Fallback defers this until needed.
-The prompt includes up to six history entries (280 bytes), two history
-matches, a short directory listing and eight matching names.
-
-## Verify
+## Testing
 
 ```sh
 cargo test --locked --release
@@ -339,33 +192,19 @@ python3 tests/context_pty.py
 python3 tests/history_pty.py
 ```
 
-The Python tests require Python 3 and pexpect, Fish 4.9 terminal query
-behavior, and a completed release build. They run the actual model and Fish
-with temporary homes. The first checks accepting and ignoring suggestions, edits,
-history, screen context with history disabled, silent input and resizing.
-Its timing probe measures warm prefix-to-PTY output and matching next keys
-for `git st` and `cargo bu`. It separately times generated continuations
-for `head -n 5 n` and `cat /e`. The second tests the six context sources
-using a temporary Git repository, synthetic 10,000-entry history, changing
-manifests and a locked preferences file. It also measures time to the first
-prompt separately and requires Git at `/usr/bin/git`. The third checks
-50,000 synthetic entries, blocked reads, cancellation, history changes
-and numeric limits. It compares warm latency with and without full-history
-fallback. Timings exclude monitor refresh.
+The Python suites run the compiled release binary against real Fish sessions using temporary homes. They require Python 3, `pexpect`, Fish 4.9 terminal query behavior, and `/usr/bin/git`:
 
-Run `TEST_TERLLM=default python3 tests/interactive.py` to check default v5
-loading, the compact-only override and full-history lookup after a skipped
-decode. Use `TEST_TERLLM=1` to test v5 alone. See the
-[model notes](model/README.md) to regenerate the weights or replay the
-same prefixes on both engines.
+- `tests/interactive.py` checks accepting and ignoring suggestions, editing, history, screen context with history off, silent input, resizing, and warm latency probes. Run with `TEST_TERLLM=default` to verify default v5 loading, the compact-only override, and full-history lookup after a skipped decode, or `TEST_TERLLM=1` to test standalone v5.
+- `tests/context_pty.py` tests the six context sources (temporary Git repo, 10,000-entry history, changing manifests, locked preferences file) and first-prompt latency.
+- `tests/history_pty.py` tests 50,000 synthetic history entries, blocked reads, cancellation, history mutations, numeric limits, and warm latency with and without full-history fallback.
+
+See [model/README.md](model/README.md) to regenerate weights or run paired replay comparisons.
 
 ## Credits
 
-The embedded model uses examples from the [tldr-pages team and contributors](https://github.com/tldr-pages/tldr)
-([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and sessions
-from [terllm](https://github.com/partum55/terllm) ([MIT](model/TERLLM-LICENSE)).
-The [model notes](model/README.md) describe the transformations and source versions.
-The [terllm v5](https://huggingface.co/partum/terllm/tree/d80936a6cea7539fe6915b6e8ff30b8a07c0756c/v5) weights by
-partum run via [llama.cpp](https://github.com/ggml-org/llama.cpp) and
-[llama-cpp-2](https://github.com/utilityai/llama-cpp-rs). Terminal parsing
-uses [vt100](https://github.com/doy/vt100-rust).
+- Command syntax and examples from the [tldr-pages team and contributors](https://github.com/tldr-pages/tldr) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+- Training sessions and [terllm v5](https://huggingface.co/partum/terllm/tree/d80936a6cea7539fe6915b6e8ff30b8a07c0756c/v5) weights from [terllm](https://github.com/partum55/terllm) by partum ([MIT](model/TERLLM-LICENSE)).
+- Local GGUF inference via [llama.cpp](https://github.com/ggml-org/llama.cpp) and [llama-cpp-2](https://github.com/utilityai/llama-cpp-rs).
+- Terminal parsing via [vt100](https://github.com/doy/vt100-rust).
+
+See [model/README.md](model/README.md) for source versions and dataset transformations.
